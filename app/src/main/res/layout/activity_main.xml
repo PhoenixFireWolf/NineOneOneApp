@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/mainRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#0099cc"
@@ -12,14 +13,25 @@
         android:layout_height="match_parent"
         android:layout_alignParentTop="true" />
 
+    <ImageView
+        android:id="@+id/fingerprintIcon"
+        android:layout_width="80dp"
+        android:layout_height="80dp"
+        android:layout_centerInParent="true"
+        android:src="@drawable/ic_fingerprint"
+        android:alpha="0.7"
+        android:contentDescription="Biometric Scan Spot" />
+
     <LinearLayout
+        android:id="@+id/buttonContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_alignParentBottom="true"
         android:layout_marginBottom="20dp"
         android:orientation="horizontal"
         android:padding="8dp"
-        android:weightSum="3">
+        android:weightSum="3"
+        android:visibility="gone">
 
         <Button
             android:id="@+id/btn_police"

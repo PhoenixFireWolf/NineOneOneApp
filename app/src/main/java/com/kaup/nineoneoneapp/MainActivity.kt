@@ -29,9 +29,15 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.MotionEvent
+import android.view.View
 import android.widget.Button
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.RelativeLayout
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -51,8 +57,12 @@ import java.util.concurrent.Executors
  * MainActivity: The primary interface for the NineOneOneApp.
  * 
  * This class handles the 3-button emergency triage system, manages the CameraX video 
- * capture lifecycle, integrates directional sensors (compass), and performs 
- * reverse-geocoding to identify localized emergency numbers.
+ * capture lifecycle (utilizing 16KB-aligned native libraries for Android 15+ compatibility),
+ * integrates directional sensors (compass), and performs reverse-geocoding to identify 
+ * localized emergency numbers.
+ * 
+ * Security features include Biometric authentication and a "Finger Lift" safety mechanism 
+ * to prevent accidental triggers.
  */
 class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener {
 
@@ -69,6 +79,13 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
     private lateinit var btnPolice: Button
     private lateinit var btnEms: Button
     private lateinit var btnFire: Button
+    private lateinit var buttonContainer: LinearLayout
+    private lateinit var mainRoot: RelativeLayout
+    private lateinit var fingerprintIcon: ImageView
+
+    // Biometric State
+    private var isAuthenticated = false
+    private var isFingerLifted = false
 
     // Location & Emergency Number Variables
     private var latitude: Double? = null
@@ -97,12 +114,16 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
         btnPolice = findViewById(R.id.btn_police)
         btnEms = findViewById(R.id.btn_ems)
         btnFire = findViewById(R.id.btn_fire)
+        buttonContainer = findViewById(R.id.buttonContainer)
+        mainRoot = findViewById(R.id.mainRoot)
+        fingerprintIcon = findViewById(R.id.fingerprintIcon)
 
-        sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        sensorManager = getSystemService(SensorManager::class.java)
 
         // Initialize Camera or request permissions if missing
         if (allPermissionsGranted()) {
             startCamera()
+            authenticateUser()
         } else {
             ActivityCompat.requestPermissions(this, REQUIRED_PERMISSIONS, REQUEST_CODE_PERMISSIONS)
         }
@@ -118,12 +139,15 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
 
     /**
      * Configures a button to start recording on press and stop recording on release.
+     * Only functions if the user is authenticated and has lifted their finger once.
      * @param button The button to attach the listener to.
      * @param type The type of emergency to trigger (POLICE/EMS/FIRE).
      */
     @SuppressLint("ClickableViewAccessibility")
     private fun setupHoldButton(button: Button, type: EmergencyType) {
         button.setOnTouchListener { _, event ->
+            if (!isAuthenticated || !isFingerLifted) return@setOnTouchListener false
+            
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     startEmergencyCapture(type)
@@ -219,28 +243,51 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
         val videoUri: Uri = FileProvider.getUriForFile(this, "com.kaup.nineoneoneapp.fileprovider", videoFile)
 
         val direction = getDirectionString(currentDegree)
-        val locationText = if (latitude != null && longitude != null) {
-            "\nLocation: https://www.google.com/maps/search/?api=1&query=$latitude,$longitude"
-        } else ""
+        val heading = "$direction (${currentDegree.toInt()}°)"
+        
+        val latitudeText = latitude?.let { "Latitude: $it" } ?: "Latitude: Unavailable"
+        val longitudeText = longitude?.let { "Longitude: $it" } ?: "Longitude: Unavailable"
 
-        val typeMessage = when (type) {
-            EmergencyType.POLICE -> "POLICE NEEDED. Visual evidence attached. Facing: $direction. DO NOT CALL FOR 10 MIN - LEAVING AREA."
-            EmergencyType.EMS -> "EMS NEEDED. Injury visual attached. Facing: $direction. REQUESTING IMMEDIATE CALL BACK FOR INSTRUCTIONS."
-            EmergencyType.FIRE -> "FIRE DEPT NEEDED. Structure/Hazard visual attached. Facing: $direction."
-            else -> "Emergency Report attached."
+        val reportMessage = when (type) {
+            EmergencyType.POLICE -> """
+                POLICE NEEDED: Crime in Progress
+                Crime/Evidence video attached
+                $latitudeText
+                $longitudeText
+                Facing: $heading
+                NOT SAFE TO CALL FOR 10min - Leaving Area
+            """.trimIndent()
+            
+            EmergencyType.EMS -> """
+                EMS NEEDED: Medical Emergency
+                Medical incident video attached
+                $latitudeText
+                $longitudeText
+                Facing: $heading
+                PLEASE CALL IMMEDIATELY
+            """.trimIndent()
+            
+            EmergencyType.FIRE -> """
+                FIRE DEPT NEEDED: Fire/Hazard
+                Fire/Hazard assessment video attached
+                $latitudeText
+                $longitudeText
+                Facing: $heading
+                CALL IF ADDITIONAL INFO IS NEEDED
+            """.trimIndent()
+            
+            else -> "Emergency Report Attached"
         }
 
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             this.type = "video/mp4"
             putExtra(Intent.EXTRA_STREAM, videoUri)
-            putExtra(Intent.EXTRA_TEXT, "$typeMessage$locationText")
-            // recipient address derived from geocoding or local.properties
+            putExtra(Intent.EXTRA_TEXT, reportMessage)
             putExtra("address", dynamicEmergencyNumber) 
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
 
         startActivity(Intent.createChooser(shareIntent, "Send $type Report"))
-        // Clean up file reference to prevent buildup of evidence
         videoFile.deleteOnExit()
     }
 
@@ -292,12 +339,24 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
     }
 
     /**
-     * Starts listening for GPS location updates (Provider-based).
+     * Starts listening for GPS and Network location updates.
+     * Immediately checks for the last known location to avoid null states.
      */
     private fun startLocationUpdates() {
         try {
             locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-            locationManager?.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000, 5f, this)
+            
+            val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+            for (provider in providers) {
+                if (locationManager?.isProviderEnabled(provider) == true) {
+                    locationManager?.requestLocationUpdates(provider, 5000, 5f, this)
+                    
+                    val lastKnown = locationManager?.getLastKnownLocation(provider)
+                    if (lastKnown != null && (latitude == null || lastKnown.accuracy < 100)) {
+                        onLocationChanged(lastKnown)
+                    }
+                }
+            }
         } catch (e: SecurityException) {
             Log.e(TAG, "Location error", e)
         }
@@ -393,9 +452,57 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
         mainHandler.removeCallbacksAndMessages(null)
     }
 
+    /**
+     * Initiates biometric authentication.
+     * Upon success, waits for a finger lift before enabling emergency buttons.
+     */
+    private fun authenticateUser() {
+        val executor = ContextCompat.getMainExecutor(this)
+        val biometricPrompt = BiometricPrompt(this, executor, object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                super.onAuthenticationError(errorCode, errString)
+                Toast.makeText(applicationContext, "Auth Error: $errString", Toast.LENGTH_SHORT).show()
+            }
+
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                super.onAuthenticationSucceeded(result)
+                isAuthenticated = true
+                fingerprintIcon.visibility = View.GONE
+                Toast.makeText(applicationContext, "Authenticated. Lift finger to unlock buttons.", Toast.LENGTH_LONG).show()
+                
+                // Set up the "Lift Finger" safety check to prevent accidental triggers
+                mainRoot.setOnTouchListener { _, event ->
+                    if (event.action == MotionEvent.ACTION_UP || event.action == MotionEvent.ACTION_CANCEL) {
+                        isFingerLifted = true
+                        buttonContainer.visibility = View.VISIBLE
+                        mainRoot.setOnTouchListener(null) // Remove safety listener
+                        Toast.makeText(applicationContext, "Emergency Buttons Active", Toast.LENGTH_SHORT).show()
+                    }
+                    true
+                }
+            }
+
+            override fun onAuthenticationFailed() {
+                super.onAuthenticationFailed()
+                Toast.makeText(applicationContext, "Auth Failed", Toast.LENGTH_SHORT).show()
+            }
+        })
+
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Emergency Access Required")
+            .setSubtitle("Authenticate to enable emergency triage buttons")
+            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+            .build()
+
+        biometricPrompt.authenticate(promptInfo)
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_CODE_PERMISSIONS && allPermissionsGranted()) startCamera()
+        if (requestCode == REQUEST_CODE_PERMISSIONS && allPermissionsGranted()) {
+            startCamera()
+            authenticateUser()
+        }
     }
 
     companion object {
