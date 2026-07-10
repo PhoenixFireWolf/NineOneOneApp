@@ -1,0 +1,60 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp"
+    android:height="100dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+
+    <!-- Red Glow Layer (Outer) -->
+    <!-- Number 9 (Bottom Left) -->
+    <path
+        android:strokeColor="#FF0000"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M25,80 A10,10 0 1,1 25,60 A10,10 0 0,1 25,80 M35,60 L35,80" />
+
+    <!-- Number 1 (Center) -->
+    <path
+        android:strokeColor="#FF0000"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:pathData="M50,40 L50,65 M45,45 L50,40" />
+
+    <!-- Number 1 (Top Right) -->
+    <path
+        android:strokeColor="#FF0000"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:pathData="M75,10 L75,35 M70,15 L75,10" />
+
+    <!-- Main Blue Text Layer (Centered over glow) -->
+    <!-- The 9 -->
+    <path
+        android:fillColor="#0000FF"
+        android:pathData="M25,80 A8,8 0 1,1 25,64 A8,8 0 0,1 25,80 M33,64 L33,80"
+        android:strokeColor="#00008B"
+        android:strokeWidth="1.5" />
+
+    <!-- The middle 1 -->
+    <path
+        android:strokeColor="#0000FF"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M50,40 L50,65 M45,45 L50,40" />
+    <path
+        android:strokeColor="#00008B"
+        android:strokeWidth="1"
+        android:pathData="M50,40 L50,65 M45,45 L50,40" />
+
+    <!-- The top 1 -->
+    <path
+        android:strokeColor="#0000FF"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M75,10 L75,35 M70,15 L75,10" />
+    <path
+        android:strokeColor="#00008B"
+        android:strokeWidth="1"
+        android:pathData="M75,10 L75,35 M70,15 L75,10" />
+
+</vector>
