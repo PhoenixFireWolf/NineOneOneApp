@@ -1,3 +1,13 @@
+/*
+ * Copyright (c) 2026 Fredrick Kaup.
+ * All rights reserved.
+ * 
+ * This project and its source code are protected under the GNU GPL v3.0 License.
+ * You may use, distribute, and modify this code under the terms of the GPL v3.0 license.
+ * Commercial use or redistribution without proper attribution and compliance 
+ * with the GPL v3.0 terms is strictly prohibited.
+ */
+
 package com.kaup.nineoneoneapp
 
 import android.Manifest
