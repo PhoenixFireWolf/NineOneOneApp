@@ -12,7 +12,6 @@ package com.emergency.nineoneoneapp
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.Sensor
@@ -22,7 +21,6 @@ import android.hardware.SensorManager
 import android.location.Address
 import android.location.Geocoder
 import android.location.Location
-import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -71,12 +69,20 @@ import java.util.concurrent.Executors
  * 
  * Modernized Location Logic:
  * - Uses FusedLocationProviderClient: Replaces legacy LocationManager to provide faster 
- *   fixes by blending GPS, Wi-Fi, and Cell data, while improving battery efficiency.
+ *   fixes by blending GPS, Wi-Fi, and Cell data. This significantly improves battery 
+ *   efficiency and provides a reliable location fix even indoors or in "urban canyons".
  * - API 33+ Geocoder: Implements the modern listener-based Geocoder API to prevent UI 
- *   jank and ensure reliability on newer Android versions.
+ *   jank. By moving geocoding off the main thread and using the new callback system, 
+ *   the app remains responsive even during network latency.
  * 
- * Security features include Biometric authentication and a "Finger Lift" safety mechanism 
- * to prevent accidental triggers.
+ * Architecture:
+ * - MVVM (Model-View-ViewModel): Separates the business logic and state (ViewModel) 
+ *   from the UI (Activity). This ensures a clean, testable, and maintainable codebase 
+ *   that adheres to modern Android development standards.
+ * 
+ * Security features:
+ * - Biometric authentication and a "Finger Lift" safety mechanism to prevent 
+ *   accidental triggers.
  * 
  * Storage management:
  * - Implements active cache cleanup with a 10-second auto-deletion timer after sharing 
@@ -549,16 +555,6 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 super.onAuthenticationSucceeded(result)
                 viewModel.setAuthenticated(true)
                 Toast.makeText(applicationContext, "Authenticated. Lift finger to unlock buttons.", Toast.LENGTH_LONG).show()
-                
-                // Set up the "Lift Finger" safety check to prevent accidental triggers
-                mainRoot.setOnTouchListener { _, event ->
-                    if (event.action == MotionEvent.ACTION_UP || event.action == MotionEvent.ACTION_CANCEL) {
-                        viewModel.setFingerLifted(true)
-                        mainRoot.setOnTouchListener(null) // Remove safety listener
-                        Toast.makeText(applicationContext, "Emergency Buttons Active", Toast.LENGTH_SHORT).show()
-                    }
-                    true
-                }
             }
 
             override fun onAuthenticationFailed() {
@@ -582,6 +578,20 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             startCamera()
             authenticateUser()
         }
+    }
+
+    /**
+     * Safety Intercept: Detects when the user lifts their finger after authentication.
+     * This prevents "pass-through" taps from accidentally triggering an emergency button.
+     */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (viewModel.isAuthenticated.value == true && viewModel.isFingerLifted.value == false) {
+            if (ev.action == MotionEvent.ACTION_UP || ev.action == MotionEvent.ACTION_CANCEL) {
+                viewModel.setFingerLifted(true)
+                Toast.makeText(applicationContext, "Emergency Buttons Active", Toast.LENGTH_SHORT).show()
+            }
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     companion object {
