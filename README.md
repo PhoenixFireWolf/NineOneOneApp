@@ -37,6 +37,7 @@ Every report automatically includes:
 
 ## 🛠️ Tech Stack
 - **Language**: Kotlin
+- **Architecture**: **MVVM (Model-View-ViewModel)** – Separates hardware/sensor logic and application state into a `MainViewModel`, ensuring a clean, testable, and maintainable codebase.
 - **Camera Engine**: Jetpack CameraX (Video Capture API)
 - **Security**: Android Biometric Library
 - **Sensors**: SensorManager (Orientation/Compass)

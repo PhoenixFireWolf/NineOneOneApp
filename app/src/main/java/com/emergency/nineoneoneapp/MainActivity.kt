@@ -36,6 +36,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.Toast
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -91,6 +92,9 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private var recording: Recording? = null
     private lateinit var cameraExecutor: ExecutorService
 
+    // ViewModel
+    private val viewModel: MainViewModel by viewModels()
+
     // UI Components
     private lateinit var viewFinder: PreviewView
     private lateinit var btnPolice: Button
@@ -100,27 +104,18 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var mainRoot: RelativeLayout
     private lateinit var fingerprintIcon: ImageView
 
-    // Biometric State
-    private var isAuthenticated = false
-    private var isFingerLifted = false
-
     // Location & Emergency Number Variables
-    private var latitude: Double? = null
-    private var longitude: Double? = null
     private lateinit var fusedLocationClient: FusedLocationProviderClient
     private lateinit var locationCallback: LocationCallback
-    private var dynamicEmergencyNumber: String = BuildConfig.TEST_PHONE_NUMBER
 
     // Sensor Variables (Compass/Direction)
     private lateinit var sensorManager: SensorManager
     private var accelerometerReading = FloatArray(3)
     private var magnetometerReading = FloatArray(3)
-    private var currentDegree: Float = 0f
 
     // Timer & State Management
     private val mainHandler = Handler(Looper.getMainLooper())
     private var autoStopRunnable: Runnable? = null
-    private var activeType = EmergencyType.NONE
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -157,6 +152,25 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         
         // Clean up any orphaned emergency videos from previous sessions
         cleanInternalCache()
+        
+        observeViewModel()
+    }
+
+    /**
+     * Observes the ViewModel state to update UI components.
+     */
+    private fun observeViewModel() {
+        viewModel.isAuthenticated.observe(this) { authenticated ->
+            if (authenticated) {
+                fingerprintIcon.visibility = View.GONE
+            }
+        }
+
+        viewModel.isFingerLifted.observe(this) { lifted ->
+            if (lifted) {
+                buttonContainer.visibility = View.VISIBLE
+            }
+        }
     }
 
     /**
@@ -186,7 +200,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     @SuppressLint("ClickableViewAccessibility")
     private fun setupHoldButton(button: Button, type: EmergencyType) {
         button.setOnTouchListener { _, event ->
-            if (!isAuthenticated || !isFingerLifted) return@setOnTouchListener false
+            if (viewModel.isAuthenticated.value != true || viewModel.isFingerLifted.value != true) return@setOnTouchListener false
             
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
@@ -208,7 +222,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
      */
     private fun startEmergencyCapture(type: EmergencyType) {
         if (recording != null) return
-        activeType = type
+        viewModel.setActiveEmergencyType(type)
         captureVideo()
     }
 
@@ -219,6 +233,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
      */
     private fun captureVideo() {
         val videoCapture = this.videoCapture ?: return
+        val activeType = viewModel.activeEmergencyType.value ?: EmergencyType.NONE
         
         setButtonsEnabled(false, activeType)
 
@@ -247,7 +262,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                         } else {
                             Log.e(TAG, "Video error: ${recordEvent.error}")
                         }
-                        activeType = EmergencyType.NONE
+                        viewModel.setActiveEmergencyType(EmergencyType.NONE)
                         setButtonsEnabled(true, EmergencyType.NONE)
                     }
                 }
@@ -282,11 +297,15 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private fun shareVideo(videoFile: File, type: EmergencyType) {
         val videoUri: Uri = FileProvider.getUriForFile(this, "com.emergency.nineoneoneapp.fileprovider", videoFile)
 
-        val direction = getDirectionString(currentDegree)
+        val currentDegree = viewModel.currentDegree.value ?: 0f
+        val direction = viewModel.getDirectionString(currentDegree)
         val heading = "$direction (${currentDegree.toInt()}°)"
         
+        val latitude = viewModel.latitude.value
+        val longitude = viewModel.longitude.value
         val latitudeText = latitude?.let { "Latitude: $it" } ?: "Latitude: Unavailable"
         val longitudeText = longitude?.let { "Longitude: $it" } ?: "Longitude: Unavailable"
+        val emergencyNumber = viewModel.emergencyNumber.value ?: BuildConfig.TEST_PHONE_NUMBER
 
         val reportMessage = when (type) {
             EmergencyType.POLICE -> """
@@ -324,7 +343,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             this.type = "video/mp4"
             putExtra(Intent.EXTRA_STREAM, videoUri)
             putExtra(Intent.EXTRA_TEXT, reportMessage)
-            putExtra("address", dynamicEmergencyNumber) 
+            putExtra("address", emergencyNumber) 
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         startActivity(Intent.createChooser(shareIntent, "Send $type Report"))
@@ -337,7 +356,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         // For standard Text-to-911, an Intent.ACTION_SENDTO with "smsto:" is the standard live trigger.
 
         val smsIntent = Intent(Intent.ACTION_SENDTO).apply {
-            data = Uri.parse("smsto:$dynamicEmergencyNumber")
+            data = Uri.parse("smsto:$emergencyNumber")
             putExtra("sms_body", reportMessage)
             putExtra(Intent.EXTRA_STREAM, videoUri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -356,23 +375,6 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 Log.e(TAG, "Failed to delete cache file", e)
             }
         }, 10000)
-    }
-
-    /**
-     * Converts a numerical degree (0-360) into a human-readable cardinal direction.
-     */
-    private fun getDirectionString(degree: Float): String {
-        return when (degree) {
-            in 337.5..360.0, in 0.0..22.5 -> "North"
-            in 22.5..67.5 -> "North East"
-            in 67.5..112.5 -> "East"
-            in 112.5..157.5 -> "South East"
-            in 157.5..202.5 -> "South"
-            in 202.5..247.5 -> "South West"
-            in 247.5..292.5 -> "West"
-            in 292.5..337.5 -> "North West"
-            else -> "Unknown"
-        }
     }
 
     /**
@@ -467,14 +469,13 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         SensorManager.getOrientation(rotationMatrix, orientationAngles)
         
         val azimuth = Math.toDegrees(orientationAngles[0].toDouble()).toFloat()
-        currentDegree = (azimuth + 360) % 360
+        viewModel.updateHeading((azimuth + 360) % 360)
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
     fun onLocationChanged(location: Location) {
-        latitude = location.latitude
-        longitude = location.longitude
+        viewModel.updateLocation(location.latitude, location.longitude)
         
         // Use geocoding to determine if the emergency number needs adjustment
         updateEmergencyNumber(location)
@@ -509,13 +510,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         val countryCode = address?.countryCode
         if (countryCode != null) {
             val newNumber = getNumberForCountry(countryCode)
-            
-            // Only override if the BuildConfig number is "911" (standard)
-            // If a specific test number is set in local.properties, it takes precedence.
-            if (BuildConfig.TEST_PHONE_NUMBER == "911") {
-                dynamicEmergencyNumber = newNumber
-                Log.d(TAG, "Detected Country: $countryCode. Using Number: $dynamicEmergencyNumber")
-            }
+            viewModel.updateEmergencyNumber(newNumber)
         }
     }
 
@@ -552,15 +547,13 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                 super.onAuthenticationSucceeded(result)
-                isAuthenticated = true
-                fingerprintIcon.visibility = View.GONE
+                viewModel.setAuthenticated(true)
                 Toast.makeText(applicationContext, "Authenticated. Lift finger to unlock buttons.", Toast.LENGTH_LONG).show()
                 
                 // Set up the "Lift Finger" safety check to prevent accidental triggers
                 mainRoot.setOnTouchListener { _, event ->
                     if (event.action == MotionEvent.ACTION_UP || event.action == MotionEvent.ACTION_CANCEL) {
-                        isFingerLifted = true
-                        buttonContainer.visibility = View.VISIBLE
+                        viewModel.setFingerLifted(true)
                         mainRoot.setOnTouchListener(null) // Remove safety listener
                         Toast.makeText(applicationContext, "Emergency Buttons Active", Toast.LENGTH_SHORT).show()
                     }
