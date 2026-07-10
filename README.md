@@ -38,4 +38,4 @@ This project represents a modernized version of a capstone concept originally st
 - Clean, modular code capable of scaling for international use.
 
 ---
-*Created by [Your Name]*
+*Created by Fredrick Kaup*
