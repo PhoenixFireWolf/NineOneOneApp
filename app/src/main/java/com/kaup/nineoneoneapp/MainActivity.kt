@@ -19,6 +19,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.location.Geocoder
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -59,9 +60,10 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
     private lateinit var btnEms: Button
     private lateinit var btnFire: Button
 
-    private var latitude: String? = null
-    private var longitude: String? = null
+    private var latitude: Double? = null
+    private var longitude: Double? = null
     private var locationManager: LocationManager? = null
+    private var dynamicEmergencyNumber: String = BuildConfig.TEST_PHONE_NUMBER
 
     // Sensors for direction
     private lateinit var sensorManager: SensorManager
@@ -190,7 +192,8 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
             this.type = "video/mp4"
             putExtra(Intent.EXTRA_STREAM, videoUri)
             putExtra(Intent.EXTRA_TEXT, "$typeMessage$locationText")
-            putExtra("address", BuildConfig.TEST_PHONE_NUMBER)
+            // Use the dynamically detected number (or test number)
+            putExtra("address", dynamicEmergencyNumber) 
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
 
@@ -281,8 +284,45 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
     override fun onLocationChanged(location: Location) {
-        latitude = location.latitude.toString()
-        longitude = location.longitude.toString()
+        latitude = location.latitude
+        longitude = location.longitude
+        
+        // Reverse Geocode to update the emergency number
+        updateEmergencyNumber(location)
+    }
+
+    private fun updateEmergencyNumber(location: Location) {
+        // Run Geocoder in a background thread to avoid UI freeze
+        cameraExecutor.execute {
+            try {
+                val geocoder = Geocoder(this, Locale.getDefault())
+                val addresses = geocoder.getFromLocation(location.latitude, location.longitude, 1)
+                val countryCode = addresses?.firstOrNull()?.countryCode
+
+                if (countryCode != null) {
+                    val newNumber = getNumberForCountry(countryCode)
+                    
+                    // Only override if the BuildConfig number is "911" (standard)
+                    // If the user has a custom test number in local.properties, keep that.
+                    if (BuildConfig.TEST_PHONE_NUMBER == "911") {
+                        dynamicEmergencyNumber = newNumber
+                        Log.d(TAG, "Detected Country: $countryCode. Using Number: $dynamicEmergencyNumber")
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Geocoder failed", e)
+            }
+        }
+    }
+
+    private fun getNumberForCountry(code: String): String {
+        return when (code.uppercase()) {
+            "GB", "IE" -> "999"
+            "AU" -> "000"
+            // Most of Europe and many other regions use 112
+            "FR", "DE", "IT", "ES", "IT", "BE", "CH", "IN" -> "112"
+            else -> "911" // North America default
+        }
     }
 
     override fun onDestroy() {
