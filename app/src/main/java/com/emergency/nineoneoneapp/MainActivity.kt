@@ -26,6 +26,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.telephony.SmsManager
 import android.util.Log
 import android.view.MotionEvent
 import android.view.View
@@ -360,19 +361,24 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         startActivity(Intent.createChooser(shareIntent, "Send $type Report"))
 
         /*
-        // PRODUCTION LIVE MODE: Automatic SMS/MMS Transmission
-        // This bypasses the share sheet and sends directly to the emergency number.
-        // Requires: <uses-permission android:name="android.permission.SEND_SMS" />
-        // Note: Direct MMS sending is complex; usually done via telephony intent or third-party SMS library.
-        // For standard Text-to-911, an Intent.ACTION_SENDTO with "smsto:" is the standard live trigger.
+        // PRODUCTION LIVE MODE: "Dual-Strike" Stealth Transmission
+        // 1. Instant Text Report (Zero-Tap/Silent)
+        // This sends the location and emergency type in the background.
+        try {
+            val smsManager: SmsManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                getSystemService(SmsManager::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                SmsManager.getDefault()
+            }
+            val instantAlert = "EMERGENCY: $type. $latitudeText. $longitudeText. VIDEO EVIDENCE TO FOLLOW. IF EVIDENCE DOES NOT FOLLOW IMMEDIATELY, USER MAY BE COMPROMISED/INTERFERED WITH."
+            smsManager.sendTextMessage(emergencyNumber, null, instantAlert, null, null)
+        } catch (e: Exception) { Log.e(TAG, "Direct SMS failed", e) }
 
-        val smsIntent = Intent(Intent.ACTION_SENDTO).apply {
-            data = Uri.parse("smsto:$emergencyNumber")
-            putExtra("sms_body", reportMessage)
-            putExtra(Intent.EXTRA_STREAM, videoUri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        startActivity(smsIntent)
+        // 2. Video Evidence & Stealth Exit
+        // Note: Automatic MMS requires being the Default SMS App. 
+        // Current Strategy: Prioritize User Safety by sending location silently and closing the app.
+        finishAffinity() 
         */
 
         // Delete the file after 10 seconds to keep cache clean while app is in background
