@@ -24,9 +24,10 @@ To ensure speed and prevent accidental triggers, the app uses a **Hold-to-Record
 
 ### 3. Automatic situational Awareness
 Every report automatically includes:
+- **Fused Location Provider**: Uses Google's modern Fused Location API to combine GPS, Wi-Fi, and Cell signals for the fastest and most accurate location fix possible. This modernized approach provides significant battery savings and faster time-to-first-fix compared to legacy GPS providers.
 - **Long-Form Coordinates**: Explicit Latitude and Longitude values included as text (ensures compatibility with all 911 SMS systems).
 - **Precise Heading**: Integrated sensors (Magnetometer/Accelerometer) identify which direction the camera was facing, reporting both cardinal direction and exact degrees (e.g., "Facing: North West (315°)").
-- **Dynamic Emergency Numbers**: Using **Reverse Geocoding**, the app automatically detects the user's current country and updates the recipient number (e.g., 911, 999, or 112) in real-time.
+- **Modernized Geocoding (API 33+)**: Uses non-blocking, asynchronous geocoding to detect the user's current country and set the appropriate emergency number (911, 999, 112) in real-time. This ensures the UI remains responsive and reliable even in spotty network conditions.
 
 ## 🛠️ Tech Stack
 - **Language**: Kotlin
