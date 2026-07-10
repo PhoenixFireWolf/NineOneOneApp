@@ -28,6 +28,8 @@
             android:layout_margin="4dp"
             android:layout_weight="1"
             android:backgroundTint="#0000FF"
+            android:drawableTop="@drawable/ic_police_shield"
+            android:paddingTop="12dp"
             android:text="POLICE"
             android:textColor="#FFFFFF" />
 
@@ -38,6 +40,8 @@
             android:layout_margin="4dp"
             android:layout_weight="1"
             android:backgroundTint="#00FF00"
+            android:drawableTop="@drawable/ic_medical"
+            android:paddingTop="12dp"
             android:text="EMS"
             android:textColor="#000000" />
 
@@ -48,6 +52,8 @@
             android:layout_margin="4dp"
             android:layout_weight="1"
             android:backgroundTint="#FF0000"
+            android:drawableTop="@drawable/ic_fire"
+            android:paddingTop="12dp"
             android:text="FIRE"
             android:textColor="#FFFFFF" />
 

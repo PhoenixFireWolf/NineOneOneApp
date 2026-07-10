@@ -11,6 +11,7 @@
 package com.kaup.nineoneoneapp
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -26,6 +27,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.MotionEvent
 import android.widget.Button
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -71,6 +73,7 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
     private var autoStopRunnable: Runnable? = null
     private var activeType = EmergencyType.NONE
 
+    @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         supportActionBar?.hide()
@@ -89,12 +92,29 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
             ActivityCompat.requestPermissions(this, REQUIRED_PERMISSIONS, REQUEST_CODE_PERMISSIONS)
         }
 
-        btnPolice.setOnClickListener { startEmergencyCapture(EmergencyType.POLICE) }
-        btnEms.setOnClickListener { startEmergencyCapture(EmergencyType.EMS) }
-        btnFire.setOnClickListener { startEmergencyCapture(EmergencyType.FIRE) }
+        setupHoldButton(btnPolice, EmergencyType.POLICE)
+        setupHoldButton(btnEms, EmergencyType.EMS)
+        setupHoldButton(btnFire, EmergencyType.FIRE)
 
         cameraExecutor = Executors.newSingleThreadExecutor()
         startLocationUpdates()
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupHoldButton(button: Button, type: EmergencyType) {
+        button.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    startEmergencyCapture(type)
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    stopRecording()
+                    true
+                }
+                else -> false
+            }
+        }
     }
 
     private fun startEmergencyCapture(type: EmergencyType) {
@@ -106,7 +126,7 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
     private fun captureVideo() {
         val videoCapture = this.videoCapture ?: return
         
-        setButtonsEnabled(false)
+        setButtonsEnabled(false, activeType)
 
         val name = SimpleDateFormat(FILENAME_FORMAT, Locale.US).format(System.currentTimeMillis())
         val videoFile = File(cacheDir, "${activeType.name}_$name.mp4")
@@ -133,7 +153,7 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
                             Log.e(TAG, "Video error: ${recordEvent.error}")
                         }
                         activeType = EmergencyType.NONE
-                        setButtonsEnabled(true)
+                        setButtonsEnabled(true, EmergencyType.NONE)
                     }
                 }
             }
@@ -145,10 +165,10 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
         recording = null
     }
 
-    private fun setButtonsEnabled(enabled: Boolean) {
-        btnPolice.isEnabled = enabled
-        btnEms.isEnabled = enabled
-        btnFire.isEnabled = enabled
+    private fun setButtonsEnabled(enabled: Boolean, active: EmergencyType) {
+        btnPolice.isEnabled = enabled || active == EmergencyType.POLICE
+        btnEms.isEnabled = enabled || active == EmergencyType.EMS
+        btnFire.isEnabled = enabled || active == EmergencyType.FIRE
     }
 
     private fun shareVideo(videoFile: File, type: EmergencyType) {
