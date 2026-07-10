@@ -19,8 +19,14 @@ Different emergencies require different tactical responses. The app provides spe
 - **🚑 EMS**: Captures visual triage of injuries and requests an immediate callback for life-saving medical instructions.
 - **🔥 FIRE**: Provides situational awareness (structure type, fire risk) before crews arrive.
 
-### 2. Intelligent "Hold-to-Record" Interaction
-To ensure speed and prevent accidental triggers, the app uses a **Hold-to-Record** gesture. Recording starts instantly on press and finalizes the moment the finger is lifted, ensuring every second counts.
+### 2. Immediate Release Trigger (Safety Switch Principle)
+To ensure speed and prevent interference during a crisis, the app operates on an **Immediate Release Trigger** mechanism:
+- **Instant Activation**: Recording starts the moment a triage button is pressed.
+- **Fail-Safe Transmission**: Once the application moves beyond the current testing phase, the report (including video and situational data) will be transmitted the **instant the button is released**.
+- **The "No-Action" Advantage**: By removing the need for a secondary "Send" confirmation, the app mitigates several critical risks:
+    - **Adrenaline Response**: Prevents report failure due to the "freeze" response or cognitive overload during high-stress encounters.
+    - **Coercion & Assault**: Ensures that if a user is physically forced to drop their device or stop recording, the evidence and call for help are already on their way to emergency services.
+    - **Interference**: Prevents an assailant from stopping a report by snatching the phone, as the act of removing the user's finger from the button triggers the transmission.
 
 ### 3. Automatic situational Awareness
 Every report automatically includes:
