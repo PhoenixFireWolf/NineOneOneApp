@@ -47,30 +47,42 @@ import java.util.*
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
+/**
+ * MainActivity: The primary interface for the NineOneOneApp.
+ * 
+ * This class handles the 3-button emergency triage system, manages the CameraX video 
+ * capture lifecycle, integrates directional sensors (compass), and performs 
+ * reverse-geocoding to identify localized emergency numbers.
+ */
 class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener {
 
+    /** Types of emergency reports supported by the triage system */
     enum class EmergencyType { POLICE, EMS, FIRE, NONE }
 
+    // CameraX Variables
     private var videoCapture: VideoCapture<Recorder>? = null
     private var recording: Recording? = null
     private lateinit var cameraExecutor: ExecutorService
 
+    // UI Components
     private lateinit var viewFinder: PreviewView
     private lateinit var btnPolice: Button
     private lateinit var btnEms: Button
     private lateinit var btnFire: Button
 
+    // Location & Emergency Number Variables
     private var latitude: Double? = null
     private var longitude: Double? = null
     private var locationManager: LocationManager? = null
     private var dynamicEmergencyNumber: String = BuildConfig.TEST_PHONE_NUMBER
 
-    // Sensors for direction
+    // Sensor Variables (Compass/Direction)
     private lateinit var sensorManager: SensorManager
     private var accelerometerReading = FloatArray(3)
     private var magnetometerReading = FloatArray(3)
     private var currentDegree: Float = 0f
 
+    // Timer & State Management
     private val mainHandler = Handler(Looper.getMainLooper())
     private var autoStopRunnable: Runnable? = null
     private var activeType = EmergencyType.NONE
@@ -88,12 +100,14 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
 
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
 
+        // Initialize Camera or request permissions if missing
         if (allPermissionsGranted()) {
             startCamera()
         } else {
             ActivityCompat.requestPermissions(this, REQUIRED_PERMISSIONS, REQUEST_CODE_PERMISSIONS)
         }
 
+        // Set up the Hold-to-Record interaction for all triage buttons
         setupHoldButton(btnPolice, EmergencyType.POLICE)
         setupHoldButton(btnEms, EmergencyType.EMS)
         setupHoldButton(btnFire, EmergencyType.FIRE)
@@ -102,6 +116,11 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
         startLocationUpdates()
     }
 
+    /**
+     * Configures a button to start recording on press and stop recording on release.
+     * @param button The button to attach the listener to.
+     * @param type The type of emergency to trigger (POLICE/EMS/FIRE).
+     */
     @SuppressLint("ClickableViewAccessibility")
     private fun setupHoldButton(button: Button, type: EmergencyType) {
         button.setOnTouchListener { _, event ->
@@ -119,12 +138,21 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
         }
     }
 
+    /**
+     * Initiates the state for a new emergency capture.
+     * Prevents multiple concurrent recordings.
+     */
     private fun startEmergencyCapture(type: EmergencyType) {
         if (recording != null) return
         activeType = type
         captureVideo()
     }
 
+    /**
+     * Sets up and starts the CameraX VideoCapture session.
+     * Saves the output to the application's private cache directory.
+     * Implements a 10-second safety auto-stop.
+     */
     private fun captureVideo() {
         val videoCapture = this.videoCapture ?: return
         
@@ -145,6 +173,7 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
                 when(recordEvent) {
                     is VideoRecordEvent.Start -> {
                         Toast.makeText(this, "Recording ${activeType.name}...", Toast.LENGTH_SHORT).show()
+                        // Schedule safety stop at 10 seconds
                         autoStopRunnable = Runnable { stopRecording() }
                         mainHandler.postDelayed(autoStopRunnable!!, 10000)
                     }
@@ -161,18 +190,31 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
             }
     }
 
+    /**
+     * Stops the active recording session and cancels any pending auto-stop timers.
+     */
     private fun stopRecording() {
         autoStopRunnable?.let { mainHandler.removeCallbacks(it) }
         recording?.stop()
         recording = null
     }
 
+    /**
+     * Disables buttons during recording, except for the one currently being pressed.
+     */
     private fun setButtonsEnabled(enabled: Boolean, active: EmergencyType) {
         btnPolice.isEnabled = enabled || active == EmergencyType.POLICE
         btnEms.isEnabled = enabled || active == EmergencyType.EMS
         btnFire.isEnabled = enabled || active == EmergencyType.FIRE
     }
 
+    /**
+     * Prepares and launches the sharing intent (MMS/Text-to-911).
+     * Attaches the video evidence and appends location/heading data.
+     * 
+     * @param videoFile The file stored in private cache.
+     * @param type The triage type used to generate specialized messaging.
+     */
     private fun shareVideo(videoFile: File, type: EmergencyType) {
         val videoUri: Uri = FileProvider.getUriForFile(this, "com.kaup.nineoneoneapp.fileprovider", videoFile)
 
@@ -192,15 +234,19 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
             this.type = "video/mp4"
             putExtra(Intent.EXTRA_STREAM, videoUri)
             putExtra(Intent.EXTRA_TEXT, "$typeMessage$locationText")
-            // Use the dynamically detected number (or test number)
+            // recipient address derived from geocoding or local.properties
             putExtra("address", dynamicEmergencyNumber) 
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
 
         startActivity(Intent.createChooser(shareIntent, "Send $type Report"))
+        // Clean up file reference to prevent buildup of evidence
         videoFile.deleteOnExit()
     }
 
+    /**
+     * Converts a numerical degree (0-360) into a human-readable cardinal direction.
+     */
     private fun getDirectionString(degree: Float): String {
         return when (degree) {
             in 337.5..360.0, in 0.0..22.5 -> "North"
@@ -215,6 +261,10 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
         }
     }
 
+    /**
+     * Initializes CameraX ProcessCameraProvider and binds the preview and video 
+     * use cases to the Activity lifecycle.
+     */
     private fun startCamera() {
         val cameraProviderFuture = ProcessCameraProvider.getInstance(this)
         cameraProviderFuture.addListener({
@@ -241,6 +291,9 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
         ContextCompat.checkSelfPermission(baseContext, it) == PackageManager.PERMISSION_GRANTED
     }
 
+    /**
+     * Starts listening for GPS location updates (Provider-based).
+     */
     private fun startLocationUpdates() {
         try {
             locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
@@ -252,6 +305,7 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
 
     override fun onResume() {
         super.onResume()
+        // Register sensor listeners for compass functionality
         sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.also {
             sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
         }
@@ -265,6 +319,9 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
         sensorManager.unregisterListener(this)
     }
 
+    /**
+     * Calculates the phone's azimuth (heading) using Accelerometer and Magnetometer data.
+     */
     override fun onSensorChanged(event: SensorEvent) {
         if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) {
             System.arraycopy(event.values, 0, accelerometerReading, 0, accelerometerReading.size)
@@ -287,12 +344,15 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
         latitude = location.latitude
         longitude = location.longitude
         
-        // Reverse Geocode to update the emergency number
+        // Use geocoding to determine if the emergency number needs adjustment
         updateEmergencyNumber(location)
     }
 
+    /**
+     * Uses reverse-geocoding to find the user's current country code 
+     * and set the appropriate emergency number (e.g., 911 vs 112).
+     */
     private fun updateEmergencyNumber(location: Location) {
-        // Run Geocoder in a background thread to avoid UI freeze
         cameraExecutor.execute {
             try {
                 val geocoder = Geocoder(this, Locale.getDefault())
@@ -303,7 +363,7 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
                     val newNumber = getNumberForCountry(countryCode)
                     
                     // Only override if the BuildConfig number is "911" (standard)
-                    // If the user has a custom test number in local.properties, keep that.
+                    // If a specific test number is set in local.properties, it takes precedence.
                     if (BuildConfig.TEST_PHONE_NUMBER == "911") {
                         dynamicEmergencyNumber = newNumber
                         Log.d(TAG, "Detected Country: $countryCode. Using Number: $dynamicEmergencyNumber")
@@ -315,11 +375,13 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
         }
     }
 
+    /**
+     * Lookup table for international emergency standards.
+     */
     private fun getNumberForCountry(code: String): String {
         return when (code.uppercase()) {
             "GB", "IE" -> "999"
             "AU" -> "000"
-            // Most of Europe and many other regions use 112
             "FR", "DE", "ES", "IT", "BE", "CH", "IN", "AT", "NL", "PT", "SE" -> "112"
             else -> "911" // North America default
         }
