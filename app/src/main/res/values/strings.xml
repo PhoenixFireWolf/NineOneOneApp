@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">NineOneOneApp</string>
+    <string name="capture_image">Capture Image</string>
+    <string name="report">Image used in report</string>
+</resources>
