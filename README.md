@@ -9,7 +9,7 @@ The core philosophy of this app is **User Safety**. In many emergency scenarios 
 - **"Lift Finger" Safety**: A unique safety mechanism requires the user to lift their finger after authentication before the emergency buttons become visible, preventing accidental triggers from "carry-over" taps.
 - **Stealth Capture**: Records a high-quality video clip (capped at 10 seconds).
 - **Private Storage**: Files are saved to the app's internal cache, bypassing the public Photos/Gallery apps.
-- **Auto-Deletion**: Files are flagged for immediate deletion after the report is transmitted to prevent a local trail.
+- **Active Cache Management**: To prevent storage buildup on devices where the app remains in the background indefinitely, the app automatically deletes recorded clips 10 seconds after the share intent is launched. It also performs a cleanup of orphaned files upon every startup.
 
 ## 🚀 Key Features
 

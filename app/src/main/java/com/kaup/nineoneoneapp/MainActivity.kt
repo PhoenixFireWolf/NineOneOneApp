@@ -76,6 +76,10 @@ import java.util.concurrent.Executors
  * 
  * Security features include Biometric authentication and a "Finger Lift" safety mechanism 
  * to prevent accidental triggers.
+ * 
+ * Storage management:
+ * - Implements active cache cleanup with a 10-second auto-deletion timer after sharing 
+ *   to prevent storage buildup in background-heavy usage scenarios.
  */
 class MainActivity : AppCompatActivity(), SensorEventListener {
 
@@ -150,6 +154,27 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         cameraExecutor = Executors.newSingleThreadExecutor()
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
         startLocationUpdates()
+        
+        // Clean up any orphaned emergency videos from previous sessions
+        cleanInternalCache()
+    }
+
+    /**
+     * Deletes any old emergency video files left in the cache directory
+     * to prevent storage buildup.
+     */
+    private fun cleanInternalCache() {
+        cameraExecutor.execute {
+            try {
+                cacheDir.listFiles()?.forEach { file ->
+                    if (file.name.endsWith(".mp4") && (System.currentTimeMillis() - file.lastModified() > 60000)) {
+                        file.delete()
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Cache cleanup failed", e)
+            }
+        }
     }
 
     /**
@@ -303,7 +328,18 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
 
         startActivity(Intent.createChooser(shareIntent, "Send $type Report"))
-        videoFile.deleteOnExit()
+        
+        // Delete the file after 10 seconds to keep cache clean while app is in background
+        mainHandler.postDelayed({
+            try {
+                if (videoFile.exists()) {
+                    videoFile.delete()
+                    Log.d(TAG, "Emergency video cache cleared: ${videoFile.name}")
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to delete cache file", e)
+            }
+        }, 10000)
     }
 
     /**
