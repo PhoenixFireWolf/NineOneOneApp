@@ -122,6 +122,11 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     // Timer & State Management
     private val mainHandler = Handler(Looper.getMainLooper())
     private var autoStopRunnable: Runnable? = null
+    private val unlockSafetyRunnable = Runnable {
+        if (viewModel.isAuthenticated.value == true && viewModel.isFingerLifted.value == false) {
+            viewModel.setFingerLifted(true)
+        }
+    }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -554,7 +559,12 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                 super.onAuthenticationSucceeded(result)
                 viewModel.setAuthenticated(true)
-                Toast.makeText(applicationContext, "Authenticated. Lift finger to unlock buttons.", Toast.LENGTH_LONG).show()
+                
+                // If the user tapped for auth (quick release), we won't see an ACTION_UP.
+                // We wait for a short period of "touch silence" to assume the finger is up.
+                mainHandler.postDelayed(unlockSafetyRunnable, 300)
+                
+                Toast.makeText(applicationContext, "Authenticated.", Toast.LENGTH_SHORT).show()
             }
 
             override fun onAuthenticationFailed() {
@@ -583,9 +593,15 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     /**
      * Safety Intercept: Detects when the user lifts their finger after authentication.
      * This prevents "pass-through" taps from accidentally triggering an emergency button.
+     * If the finger is already up (e.g., from a quick tap), the timeout in authenticateUser 
+     * will handle the unlock.
      */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (viewModel.isAuthenticated.value == true && viewModel.isFingerLifted.value == false) {
+            // Any interaction confirms the finger is currently down. Cancel the timeout
+            // and wait for a definitive ACTION_UP.
+            mainHandler.removeCallbacks(unlockSafetyRunnable)
+
             if (ev.action == MotionEvent.ACTION_UP || ev.action == MotionEvent.ACTION_CANCEL) {
                 viewModel.setFingerLifted(true)
                 Toast.makeText(applicationContext, "Emergency Buttons Active", Toast.LENGTH_SHORT).show()

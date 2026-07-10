@@ -29,6 +29,7 @@ Specialized reporting for different emergency types with high-contrast UI and un
 ## 🛠️ Tech Stack
 - **Language**: Kotlin
 - **Architecture**: **MVVM (Model-View-ViewModel)** – Separates hardware/sensor logic and application state for a clean, professional, and testable codebase.
+- **Testing**: Automated **JUnit 4** Unit Tests for business logic and **Espresso** Instrumented Tests for system integration verification.
 - **Camera Engine**: Jetpack CameraX (Video Capture API) – Uses 16KB-aligned native libraries for **Android 15+** compatibility.
 - **Security**: Android Biometric Library.
 - **Location**: Google Play Services Location (FusedLocationProviderClient).
