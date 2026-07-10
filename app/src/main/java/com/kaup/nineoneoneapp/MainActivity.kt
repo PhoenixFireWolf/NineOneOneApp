@@ -320,7 +320,7 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
             "GB", "IE" -> "999"
             "AU" -> "000"
             // Most of Europe and many other regions use 112
-            "FR", "DE", "IT", "ES", "IT", "BE", "CH", "IN" -> "112"
+            "FR", "DE", "ES", "IT", "BE", "CH", "IN", "AT", "NL", "PT", "SE" -> "112"
             else -> "911" // North America default
         }
     }
@@ -346,6 +346,7 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener 
         ).toTypedArray()
     }
 
+    @Deprecated("Deprecated in Java")
     override fun onStatusChanged(p: String?, s: Int, e: Bundle?) {}
     override fun onProviderEnabled(p: String) {}
     override fun onProviderDisabled(p: String) {}
