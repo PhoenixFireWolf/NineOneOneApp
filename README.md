@@ -62,5 +62,17 @@ Specialized reporting for different emergency types with high-contrast UI and un
 - **Security**: Android Biometric Library.
 - **Location**: Google Play Services Location (FusedLocationProviderClient).
 
+## 📊 Technical Specifications & Resource Footprint
+For a mission-critical safety application, reliability and resource preservation are paramount.
+
+### Storage & Memory
+- **APK Size**: ~5.8 MB (Optimized via 16KB ELF alignment for Android 15+ compatibility).
+- **Runtime RAM Usage**: Estimated 40MB - 80MB (Varies based on camera resolution and hardware acceleration).
+- **Disk Footprint**: Minimal. The application uses a strictly managed internal cache with an automated 60-second video deletion policy to ensure zero long-term storage impact.
+
+### Battery & Power Efficiency
+- **Location Engine**: Uses `FusedLocationProviderClient`. This is significantly more power-efficient than legacy GPS providers as it batches requests and leverages low-power sensors (Wi-Fi/Cell) when a high-precision satellite lock is not required.
+- **Proactive Closure**: The 5-minute idle timeout is a core safety feature, ensuring the application does not remain active in the background, which would otherwise continue to drain battery through active GPS and Camera preview binding.
+
 ---
 *Created by Fredrick Kaup*
