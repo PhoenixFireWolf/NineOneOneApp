@@ -96,6 +96,11 @@ import java.util.concurrent.Executors
  * Storage management:
  * - Implements active cache cleanup with a 10-second auto-deletion timer after sharing 
  *   to prevent storage buildup in background-heavy usage scenarios.
+ * 
+ * Resource Management:
+ * - Automated 5-minute idle timeout proactively closes the application during periods 
+ *   of inactivity. This ensures critical battery preservation, prioritizing phone 
+ *   availability for emergency communication.
  */
 class MainActivity : AppCompatActivity(), SensorEventListener {
 
@@ -189,6 +194,12 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         viewModel.isFingerLifted.observe(this) { lifted ->
             if (lifted) {
                 buttonContainer.visibility = View.VISIBLE
+            }
+        }
+
+        viewModel.shouldCloseApp.observe(this) { shouldClose ->
+            if (shouldClose) {
+                finishAffinity()
             }
         }
     }
@@ -501,6 +512,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
     override fun onResume() {
         super.onResume()
+        viewModel.resetIdleTimer()
         // Register sensor listeners for compass functionality
         sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.also {
             sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
@@ -635,6 +647,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
      * will handle the unlock.
      */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        viewModel.resetIdleTimer()
         if (viewModel.isAuthenticated.value == true && viewModel.isFingerLifted.value == false) {
             // Any interaction confirms the finger is currently down. Cancel the timeout
             // and wait for a definitive ACTION_UP.

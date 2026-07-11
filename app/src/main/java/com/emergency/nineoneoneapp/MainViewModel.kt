@@ -8,6 +8,10 @@ package com.emergency.nineoneoneapp
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * MainViewModel: Manages the state and business logic for the NineOneOneApp.
@@ -51,6 +55,25 @@ class MainViewModel : ViewModel() {
     private val _activeEmergencyType = MutableLiveData(MainActivity.EmergencyType.NONE)
     /** LiveData indicating the currently active emergency triage type (POLICE, EMS, FIRE). */
     val activeEmergencyType: LiveData<MainActivity.EmergencyType> = _activeEmergencyType
+
+    // Idle Timeout State
+    private val _shouldCloseApp = MutableLiveData(false)
+    /** LiveData signaling that the app should close due to inactivity. */
+    val shouldCloseApp: LiveData<Boolean> = _shouldCloseApp
+
+    private var idleJob: Job? = null
+
+    /**
+     * Resets the idle timeout timer. 
+     * If no activity is detected for 5 minutes, signals the app to close.
+     */
+    fun resetIdleTimer() {
+        idleJob?.cancel()
+        idleJob = viewModelScope.launch {
+            delay(300000L) // 5 Minutes
+            _shouldCloseApp.value = true
+        }
+    }
 
     /**
      * Updates the current geographic coordinates.
