@@ -1,60 +1,47 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="100dp"
-    android:height="100dp"
-    android:viewportWidth="100"
-    android:viewportHeight="100">
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
 
-    <!-- Red Glow Layer (Outer) -->
-    <!-- Number 9 (Bottom Left) -->
+    <!-- Red Underglow Layer (Behind everything) -->
+    <!-- Number 9 Halo -->
     <path
-        android:strokeColor="#FF0000"
-        android:strokeWidth="5"
+        android:strokeColor="#AAFF0000"
+        android:strokeWidth="8"
         android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M25,80 A10,10 0 1,1 25,60 A10,10 0 0,1 25,80 M35,60 L35,80" />
-
-    <!-- Number 1 (Center) -->
+        android:pathData="M30,85 A12,12 0 1,1 30,61 A12,12 0 0,1 30,85 M42,61 L42,85" />
+    <!-- First 1 Halo -->
     <path
-        android:strokeColor="#FF0000"
-        android:strokeWidth="6"
+        android:strokeColor="#AAFF0000"
+        android:strokeWidth="8"
         android:strokeLineCap="round"
-        android:pathData="M50,40 L50,65 M45,45 L50,40" />
-
-    <!-- Number 1 (Top Right) -->
+        android:pathData="M54,42 L54,66 M48,48 L54,42" />
+    <!-- Second 1 Halo -->
     <path
-        android:strokeColor="#FF0000"
-        android:strokeWidth="6"
+        android:strokeColor="#AAFF0000"
+        android:strokeWidth="8"
         android:strokeLineCap="round"
-        android:pathData="M75,10 L75,35 M70,15 L75,10" />
+        android:pathData="M78,15 L78,39 M72,21 L78,15" />
 
-    <!-- Main Blue Text Layer (Centered over glow) -->
+    <!-- Main Blue Text Layer -->
     <!-- The 9 -->
     <path
         android:fillColor="#0000FF"
-        android:pathData="M25,80 A8,8 0 1,1 25,64 A8,8 0 0,1 25,80 M33,64 L33,80"
-        android:strokeColor="#00008B"
+        android:pathData="M30,85 A12,12 0 1,1 30,61 A12,12 0 0,1 30,85 M42,61 L42,85"
+        android:strokeColor="#0000AA"
         android:strokeWidth="1.5" />
-
-    <!-- The middle 1 -->
+    <!-- First 1 -->
     <path
         android:strokeColor="#0000FF"
-        android:strokeWidth="4"
+        android:strokeWidth="5"
         android:strokeLineCap="round"
-        android:pathData="M50,40 L50,65 M45,45 L50,40" />
-    <path
-        android:strokeColor="#00008B"
-        android:strokeWidth="1"
-        android:pathData="M50,40 L50,65 M45,45 L50,40" />
-
-    <!-- The top 1 -->
+        android:pathData="M54,42 L54,66 M48,48 L54,42" />
+    <!-- Second 1 -->
     <path
         android:strokeColor="#0000FF"
-        android:strokeWidth="4"
+        android:strokeWidth="5"
         android:strokeLineCap="round"
-        android:pathData="M75,10 L75,35 M70,15 L75,10" />
-    <path
-        android:strokeColor="#00008B"
-        android:strokeWidth="1"
-        android:pathData="M75,10 L75,35 M70,15 L75,10" />
+        android:pathData="M78,15 L78,39 M72,21 L78,15" />
 
 </vector>

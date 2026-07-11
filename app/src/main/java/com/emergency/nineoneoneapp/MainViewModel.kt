@@ -58,8 +58,24 @@ class MainViewModel : ViewModel() {
      * @param lon The new longitude.
      */
     fun updateLocation(lat: Double, lon: Double) {
-        _latitude.value = lat
-        _longitude.value = lon
+        if (lat != 0.0 && lon != 0.0) {
+            _latitude.value = lat
+            _longitude.value = lon
+        }
+    }
+
+    /**
+     * Updates the emergency number based on a country code.
+     * @param code The ISO country code (e.g., "US", "GB").
+     */
+    fun updateEmergencyNumberByCountry(code: String) {
+        val newNumber = when (code.uppercase()) {
+            "GB", "IE" -> "999"
+            "AU" -> "000"
+            "FR", "DE", "ES", "IT", "BE", "CH", "IN", "AT", "NL", "PT", "SE" -> "112"
+            else -> "911" // North America default
+        }
+        updateEmergencyNumber(newNumber)
     }
 
     /**

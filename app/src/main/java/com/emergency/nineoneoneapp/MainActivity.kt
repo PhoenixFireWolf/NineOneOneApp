@@ -27,7 +27,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.telephony.SmsManager
-import android.util.Log
 import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
@@ -61,6 +60,15 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
+ * ⚠️ CRITICAL SAFETY WARNING:
+ * **DO NOT RUN THIS APPLICATION WITHOUT CREATING A LOCAL.PROPERTIES FILE OR EMERGENCY 
+ * DISPATCH WILL BE CONTACTED AS PER DESIGN.**
+ * 
+ * SETUP INSTRUCTIONS:
+ * 1. Create a file named 'local.properties' in the project root directory.
+ * 2. Add the following line to override the emergency number for testing:
+ *    test.phone.number=YOUR_TEST_NUMBER_HERE
+ *
  * MainActivity: The primary interface for the NineOneOneApp.
  * 
  * This class handles the 3-button emergency triage system, manages the CameraX video 
@@ -198,7 +206,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                     }
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Cache cleanup failed", e)
+                // Cache cleanup failed
             }
         }
     }
@@ -271,8 +279,6 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                     is VideoRecordEvent.Finalize -> {
                         if (!recordEvent.hasError()) {
                             shareVideo(videoFile, activeType)
-                        } else {
-                            Log.e(TAG, "Video error: ${recordEvent.error}")
                         }
                         viewModel.setActiveEmergencyType(EmergencyType.NONE)
                         setButtonsEnabled(true, EmergencyType.NONE)
@@ -322,10 +328,11 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         val reportMessage = when (type) {
             EmergencyType.POLICE -> """
                 POLICE NEEDED: Crime in Progress
-                Crime/Evidence video attached
+                Visual evidence for previous alert
                 $latitudeText
                 $longitudeText
                 Facing: $heading
+                IF EVIDENCE DOES NOT IMMEDIATELY FOLLOW, USER MAY BE COMPROMISED
                 NOT SAFE TO CALL FOR 10min - Leaving Area
             """.trimIndent()
             
@@ -350,6 +357,62 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             else -> "Emergency Report Attached"
         }
 
+        // PRODUCTION LIVE MODE: "Dual-Strike" Stealth Transmission
+        // 1. Instant Text Report (Zero-Tap/Silent)
+        // This sends the location and emergency type in the background.
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) {
+            try {
+                val smsManager: SmsManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    this.getSystemService(SmsManager::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    SmsManager.getDefault()
+                }
+                
+                val instantAlert = "EMERGENCY: ${type.name} NEEDED. $latitudeText. $longitudeText. VIDEO EVIDENCE TO FOLLOW. IF EVIDENCE DOES NOT FOLLOW IMMEDIATELY, USER MAY BE COMPROMISED/INTERFERED WITH."
+                
+                // Ensure international format for reliability
+                val formattedNumber = if (emergencyNumber.length == 10) "+1$emergencyNumber" else emergencyNumber
+                
+                // Use multipart to handle messages > 160 characters
+                val parts = smsManager.divideMessage(instantAlert)
+                smsManager.sendMultipartTextMessage(formattedNumber, null, parts, null, null)
+                
+                Toast.makeText(this, "Silent Alert Sent to $formattedNumber", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(this, "Direct SMS Failed: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        } else {
+            Toast.makeText(this, "ERROR: SMS Permission Required for Silent Alert", Toast.LENGTH_LONG).show()
+        }
+
+        // 2. Video Evidence & Stealth Transmission
+        // Note: Automatic MMS requires being the Default SMS App to bypass the confirmation screen.
+        // Current Strategy: Open the system messaging app with everything pre-loaded for a "One-Tap" send.
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            this.type = "video/mp4"
+            `package` = android.provider.Telephony.Sms.getDefaultSmsPackage(this@MainActivity)
+            putExtra(Intent.EXTRA_STREAM, videoUri)
+            putExtra(Intent.EXTRA_TEXT, reportMessage)
+            putExtra("address", emergencyNumber)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        
+        try {
+            startActivity(intent)
+        } catch (e: Exception) {
+            // Fallback if direct package targeting fails
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                this.type = "video/mp4"
+                putExtra(Intent.EXTRA_STREAM, videoUri)
+                putExtra(Intent.EXTRA_TEXT, reportMessage)
+                putExtra("address", emergencyNumber) 
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(shareIntent, "Send $type Report"))
+        }
+
+        /*
         // TESTING MODE: Standard Share Intent (User must hit Send)
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             this.type = "video/mp4"
@@ -359,39 +422,18 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         startActivity(Intent.createChooser(shareIntent, "Send $type Report"))
-
-        /*
-        // PRODUCTION LIVE MODE: "Dual-Strike" Stealth Transmission
-        // 1. Instant Text Report (Zero-Tap/Silent)
-        // This sends the location and emergency type in the background.
-        try {
-            val smsManager: SmsManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                getSystemService(SmsManager::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                SmsManager.getDefault()
-            }
-            val instantAlert = "EMERGENCY: $type. $latitudeText. $longitudeText. VIDEO EVIDENCE TO FOLLOW. IF EVIDENCE DOES NOT FOLLOW IMMEDIATELY, USER MAY BE COMPROMISED/INTERFERED WITH."
-            smsManager.sendTextMessage(emergencyNumber, null, instantAlert, null, null)
-        } catch (e: Exception) { Log.e(TAG, "Direct SMS failed", e) }
-
-        // 2. Video Evidence & Stealth Exit
-        // Note: Automatic MMS requires being the Default SMS App. 
-        // Current Strategy: Prioritize User Safety by sending location silently and closing the app.
-        finishAffinity() 
         */
 
-        // Delete the file after 10 seconds to keep cache clean while app is in background
+        // Delete the file after 60 seconds (increased from 10s to ensure user has time to hit send on MMS)
         mainHandler.postDelayed({
             try {
                 if (videoFile.exists()) {
                     videoFile.delete()
-                    Log.d(TAG, "Emergency video cache cleared: ${videoFile.name}")
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to delete cache file", e)
+                // Failed to delete cache file
             }
-        }, 10000)
+        }, 60000)
     }
 
     /**
@@ -414,8 +456,8 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             try {
                 cameraProvider.unbindAll()
                 cameraProvider.bindToLifecycle(this, cameraSelector, preview, videoCapture)
-            } catch(exc: Exception) {
-                Log.e(TAG, "Camera binding failed", exc)
+            } catch(e: Exception) {
+                // Camera binding failed
             }
         }, ContextCompat.getMainExecutor(this))
     }
@@ -432,6 +474,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private fun startLocationUpdates() {
         val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 5000)
             .setMinUpdateDistanceMeters(5f)
+            .setWaitForAccurateLocation(false) // Get a fix as fast as possible, even if less accurate initially
             .build()
 
         locationCallback = object : LocationCallback() {
@@ -448,9 +491,11 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             Looper.getMainLooper()
         )
 
-        // Immediately check last known location for instant availability
+        // Force an immediate attempt to get the absolute last known location
         fusedLocationClient.lastLocation.addOnSuccessListener { location ->
-            location?.let { onLocationChanged(it) }
+            if (location != null) {
+                onLocationChanged(location)
+            }
         }
     }
 
@@ -517,29 +562,16 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                     val addresses = geocoder.getFromLocation(location.latitude, location.longitude, 1)
                     handleAddressResult(addresses?.firstOrNull())
                 } catch (e: Exception) {
-                    Log.e(TAG, "Geocoder failed", e)
+                    // Geocoder failed
                 }
             }
         }
     }
 
     private fun handleAddressResult(address: Address?) {
-        val countryCode = address?.countryCode
-        if (countryCode != null) {
-            val newNumber = getNumberForCountry(countryCode)
-            viewModel.updateEmergencyNumber(newNumber)
-        }
-    }
-
-    /**
-     * Lookup table for international emergency standards.
-     */
-    private fun getNumberForCountry(code: String): String {
-        return when (code.uppercase()) {
-            "GB", "IE" -> "999"
-            "AU" -> "000"
-            "FR", "DE", "ES", "IT", "BE", "CH", "IN", "AT", "NL", "PT", "SE" -> "112"
-            else -> "911" // North America default
+        val code = address?.countryCode
+        if (code != null) {
+            viewModel.updateEmergencyNumberByCountry(code)
         }
     }
 
@@ -617,12 +649,12 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     }
 
     companion object {
-        private const val TAG = "NineOneOneApp"
         private const val FILENAME_FORMAT = "yyyy-MM-dd-HH-mm-ss-SSS"
         private const val REQUEST_CODE_PERMISSIONS = 10
         private val REQUIRED_PERMISSIONS = mutableListOf(
             Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO,
-            Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION
+            Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.SEND_SMS
         ).toTypedArray()
     }
 }
