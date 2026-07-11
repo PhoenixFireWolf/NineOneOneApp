@@ -21,7 +21,7 @@ android {
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
-        def testPhoneNumber = localProperties.getProperty('test.phone.number') ?: "911"
+        def testPhoneNumber = localProperties.getProperty('test.phone.number') ?: "1234567890"
         buildConfigField "String", "TEST_PHONE_NUMBER", "\"${testPhoneNumber}\""
     }
 
