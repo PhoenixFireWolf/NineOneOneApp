@@ -1,12 +1,15 @@
 # NineOneOneApp: Smart Emergency Triage
 
 > ⚠️ **CRITICAL SETUP WARNING**
-> **DO NOT RUN THIS APPLICATION WITHOUT CREATING A `local.properties` FILE OR EMERGENCY DISPATCH WILL BE CONTACTED AS PER DESIGN.**
+> **DO NOT RUN THIS APPLICATION WITHOUT VERIFYING THE `local.properties` FILE.**
 > 
-> **Instructions:**
-> 1. Create a file named `local.properties` in the project root directory.
-> 2. Add the following line to override the emergency number for testing:
->    `test.phone.number=YOUR_TEST_NUMBER_HERE`
+> For safety reasons and to prevent accidental emergency dispatch contact, the repository includes a `local.properties` file pre-configured with a dummy number (`1234567890`). 
+> 
+> **To test the application safely:**
+> 1. Open `local.properties` in the project root directory.
+> 2. Replace the dummy number with your own safe testing number:
+>    `test.phone.number=YOUR_SAFE_TEST_NUMBER`
+> 3. Never enter "911" or actual emergency services numbers unless you are performing authorized live environment validation.
 
 **NineOneOneApp** is a mission-critical Android application designed to modernize emergency reporting via the existing "Text-to-911" infrastructure.
  It empowers users to provide first responders with high-quality visual evidence and precise situational data without requiring any software adoption by local dispatch centers.
