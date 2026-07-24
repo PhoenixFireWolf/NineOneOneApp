@@ -27,6 +27,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.telephony.SmsManager
+import android.util.Log
 import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
@@ -61,61 +62,35 @@ import java.util.concurrent.Executors
 
 /**
  * ⚠️ CRITICAL SAFETY WARNING:
- * **DO NOT RUN THIS APPLICATION WITHOUT CREATING A LOCAL.PROPERTIES FILE OR EMERGENCY 
- * DISPATCH WILL BE CONTACTED AS PER DESIGN.**
- * 
- * SETUP INSTRUCTIONS:
- * 1. Create a file named 'local.properties' in the project root directory.
- * 2. Add the following line to override the emergency number for testing:
- *    test.phone.number=YOUR_TEST_NUMBER_HERE
+ * DO NOT RUN THIS APPLICATION WITHOUT VERIFYING THE 'local.properties' FILE.
+ *
+ * For safety reasons and to prevent accidental emergency dispatch contact, the repository
+ * includes a 'local.properties' file pre-configured with a dummy number (1234567890).
+ *
+ * To test the application safely:
+ * 1. Open 'local.properties' in the project root directory.
+ * 2. Replace the dummy number with your own safe testing number:
+ *    test.phone.number=YOUR_SAFE_TEST_NUMBER
+ * 3. Never enter "911" or actual emergency services numbers unless you are performing
+ *    authorized live environment validation.
  *
  * MainActivity: The primary interface for the NineOneOneApp.
- * 
- * This class handles the 3-button emergency triage system, manages the CameraX video 
- * capture lifecycle (utilizing 16KB-aligned native libraries for Android 15+ compatibility),
- * integrates directional sensors (compass), and performs reverse-geocoding to identify 
- * localized emergency numbers.
- * 
- * Modernized Location Logic:
- * - Uses FusedLocationProviderClient: Replaces legacy LocationManager to provide faster 
- *   fixes by blending GPS, Wi-Fi, and Cell data. This significantly improves battery 
- *   efficiency and provides a reliable location fix even indoors or in "urban canyons".
- * - API 33+ Geocoder: Implements the modern listener-based Geocoder API to prevent UI 
- *   jank. By moving geocoding off the main thread and using the new callback system, 
- *   the app remains responsive even during network latency.
- * 
- * Architecture:
- * - MVVM (Model-View-ViewModel): Separates the business logic and state (ViewModel) 
- *   from the UI (Activity). This ensures a clean, testable, and maintainable codebase 
- *   that adheres to modern Android development standards.
- * 
- * Security features:
- * - Biometric authentication and a "Finger Lift" safety mechanism to prevent 
- *   accidental triggers.
- * 
- * Storage management:
- * - Implements active cache cleanup with a 10-second auto-deletion timer after sharing 
- *   to prevent storage buildup in background-heavy usage scenarios.
- * 
- * Resource Management:
- * - Automated 5-minute idle timeout proactively closes the application during periods 
- *   of inactivity. This ensures critical battery preservation, prioritizing phone 
- *   availability for emergency communication.
+ * Handles UI, hardware integration (Camera, Sensors, Biometrics), and coordinates with MainViewModel.
  */
 class MainActivity : AppCompatActivity(), SensorEventListener {
 
-    /** Types of emergency reports supported by the triage system */
+    /** Supported emergency report categories. */
     enum class EmergencyType { POLICE, EMS, FIRE, NONE }
 
-    // CameraX Variables
+    // --- CameraX Components ---
     private var videoCapture: VideoCapture<Recorder>? = null
     private var recording: Recording? = null
     private lateinit var cameraExecutor: ExecutorService
 
-    // ViewModel
+    // --- State Management (MVVM) ---
     private val viewModel: MainViewModel by viewModels()
 
-    // UI Components
+    // --- UI Components ---
     private lateinit var viewFinder: PreviewView
     private lateinit var btnPolice: Button
     private lateinit var btnEms: Button
@@ -124,24 +99,29 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var mainRoot: RelativeLayout
     private lateinit var fingerprintIcon: ImageView
 
-    // Location & Emergency Number Variables
+    // --- Location Services ---
     private lateinit var fusedLocationClient: FusedLocationProviderClient
     private lateinit var locationCallback: LocationCallback
 
-    // Sensor Variables (Compass/Direction)
+    // --- Hardware Sensors (Compass) ---
     private lateinit var sensorManager: SensorManager
     private var accelerometerReading = FloatArray(3)
     private var magnetometerReading = FloatArray(3)
 
-    // Timer & State Management
+    // --- Timer & Safety Tasks ---
     private val mainHandler = Handler(Looper.getMainLooper())
     private var autoStopRunnable: Runnable? = null
+    
+    // Automatic unlock after 300ms if no definitiveACTION_UP is seen during authentication
     private val unlockSafetyRunnable = Runnable {
         if (viewModel.isAuthenticated.value == true && viewModel.isFingerLifted.value == false) {
             viewModel.setFingerLifted(true)
         }
     }
 
+    /**
+     * Initializes the Activity, binds UI components, and launches hardware services.
+     */
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -158,7 +138,6 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
         sensorManager = getSystemService(SensorManager::class.java)
 
-        // Initialize Camera or request permissions if missing
         if (allPermissionsGranted()) {
             startCamera()
             authenticateUser()
@@ -166,7 +145,6 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             ActivityCompat.requestPermissions(this, REQUIRED_PERMISSIONS, REQUEST_CODE_PERMISSIONS)
         }
 
-        // Set up the Hold-to-Record interaction for all triage buttons
         setupHoldButton(btnPolice, EmergencyType.POLICE)
         setupHoldButton(btnEms, EmergencyType.EMS)
         setupHoldButton(btnFire, EmergencyType.FIRE)
@@ -175,14 +153,12 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
         startLocationUpdates()
         
-        // Clean up any orphaned emergency videos from previous sessions
         cleanInternalCache()
-        
         observeViewModel()
     }
 
     /**
-     * Observes the ViewModel state to update UI components.
+     * Updates the UI based on ViewModel state changes.
      */
     private fun observeViewModel() {
         viewModel.isAuthenticated.observe(this) { authenticated ->
@@ -205,32 +181,30 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     }
 
     /**
-     * Deletes any old emergency video files left in the cache directory
-     * to prevent storage buildup.
+     * Purges orphaned video files from the internal cache.
      */
     private fun cleanInternalCache() {
         cameraExecutor.execute {
             try {
                 cacheDir.listFiles()?.forEach { file ->
+                    // Delete .mp4 files modified more than 60 seconds ago
                     if (file.name.endsWith(".mp4") && (System.currentTimeMillis() - file.lastModified() > 60000)) {
                         file.delete()
                     }
                 }
             } catch (e: Exception) {
-                // Cache cleanup failed
+                // Fail silently
             }
         }
     }
 
     /**
-     * Configures a button to start recording on press and stop recording on release.
-     * Only functions if the user is authenticated and has lifted their finger once.
-     * @param button The button to attach the listener to.
-     * @param type The type of emergency to trigger (POLICE/EMS/FIRE).
+     * Configures a button for hold-to-record interaction.
      */
     @SuppressLint("ClickableViewAccessibility")
     private fun setupHoldButton(button: Button, type: EmergencyType) {
         button.setOnTouchListener { _, event ->
+            // Prevent interaction until biometric authentication is complete and finger is lifted
             if (viewModel.isAuthenticated.value != true || viewModel.isFingerLifted.value != true) return@setOnTouchListener false
             
             when (event.action) {
@@ -247,10 +221,6 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
     }
 
-    /**
-     * Initiates the state for a new emergency capture.
-     * Prevents multiple concurrent recordings.
-     */
     private fun startEmergencyCapture(type: EmergencyType) {
         if (recording != null) return
         viewModel.setActiveEmergencyType(type)
@@ -258,9 +228,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     }
 
     /**
-     * Sets up and starts the CameraX VideoCapture session.
-     * Saves the output to the application's private cache directory.
-     * Implements a 10-second safety auto-stop.
+     * Captures a high-quality video clip with a 10-second safety cutoff.
      */
     private fun captureVideo() {
         val videoCapture = this.videoCapture ?: return
@@ -283,7 +251,6 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 when(recordEvent) {
                     is VideoRecordEvent.Start -> {
                         Toast.makeText(this, "Recording ${activeType.name}...", Toast.LENGTH_SHORT).show()
-                        // Schedule safety stop at 10 seconds
                         autoStopRunnable = Runnable { stopRecording() }
                         mainHandler.postDelayed(autoStopRunnable!!, 10000)
                     }
@@ -298,18 +265,12 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             }
     }
 
-    /**
-     * Stops the active recording session and cancels any pending auto-stop timers.
-     */
     private fun stopRecording() {
         autoStopRunnable?.let { mainHandler.removeCallbacks(it) }
         recording?.stop()
         recording = null
     }
 
-    /**
-     * Disables buttons during recording, except for the one currently being pressed.
-     */
     private fun setButtonsEnabled(enabled: Boolean, active: EmergencyType) {
         btnPolice.isEnabled = enabled || active == EmergencyType.POLICE
         btnEms.isEnabled = enabled || active == EmergencyType.EMS
@@ -317,11 +278,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     }
 
     /**
-     * Prepares and launches the sharing intent (MMS/Text-to-911).
-     * Attaches the video evidence and appends location/heading data.
-     * 
-     * @param videoFile The file stored in private cache.
-     * @param type The triage type used to generate specialized messaging.
+     * Executes the "Dual-Strike" report logic: silent location SMS followed by an MMS intent.
      */
     private fun shareVideo(videoFile: File, type: EmergencyType) {
         val videoUri: Uri = FileProvider.getUriForFile(this, "com.emergency.nineoneoneapp.fileprovider", videoFile)
@@ -368,9 +325,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             else -> "Emergency Report Attached"
         }
 
-        // PRODUCTION LIVE MODE: "Dual-Strike" Stealth Transmission
-        // 1. Instant Text Report (Zero-Tap/Silent)
-        // This sends the location and emergency type in the background.
+        // --- STRIKE 1: Silent Background Location Alert ---
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) {
             try {
                 val smsManager: SmsManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -382,10 +337,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 
                 val instantAlert = "EMERGENCY: ${type.name} NEEDED. $latitudeText. $longitudeText. VIDEO EVIDENCE TO FOLLOW. IF EVIDENCE DOES NOT FOLLOW IMMEDIATELY, USER MAY BE COMPROMISED/INTERFERED WITH."
                 
-                // Ensure international format for reliability
                 val formattedNumber = if (emergencyNumber.length == 10) "+1$emergencyNumber" else emergencyNumber
-                
-                // Use multipart to handle messages > 160 characters
                 val parts = smsManager.divideMessage(instantAlert)
                 smsManager.sendMultipartTextMessage(formattedNumber, null, parts, null, null)
                 
@@ -393,13 +345,9 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             } catch (e: Exception) {
                 Toast.makeText(this, "Direct SMS Failed: ${e.message}", Toast.LENGTH_LONG).show()
             }
-        } else {
-            Toast.makeText(this, "ERROR: SMS Permission Required for Silent Alert", Toast.LENGTH_LONG).show()
         }
 
-        // 2. Video Evidence & Stealth Transmission
-        // Note: Automatic MMS requires being the Default SMS App to bypass the confirmation screen.
-        // Current Strategy: Open the system messaging app with everything pre-loaded for a "One-Tap" send.
+        // --- STRIKE 2: Pre-loaded MMS Evidence (Bypassing Share Sheet) ---
         val intent = Intent(Intent.ACTION_SEND).apply {
             this.type = "video/mp4"
             `package` = android.provider.Telephony.Sms.getDefaultSmsPackage(this@MainActivity)
@@ -412,7 +360,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         try {
             startActivity(intent)
         } catch (e: Exception) {
-            // Fallback if direct package targeting fails
+            // Fallback if specific messenger targeting fails
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 this.type = "video/mp4"
                 putExtra(Intent.EXTRA_STREAM, videoUri)
@@ -423,34 +371,14 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             startActivity(Intent.createChooser(shareIntent, "Send $type Report"))
         }
 
-        /*
-        // TESTING MODE: Standard Share Intent (User must hit Send)
-        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-            this.type = "video/mp4"
-            putExtra(Intent.EXTRA_STREAM, videoUri)
-            putExtra(Intent.EXTRA_TEXT, reportMessage)
-            putExtra("address", emergencyNumber) 
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        startActivity(Intent.createChooser(shareIntent, "Send $type Report"))
-        */
-
-        // Delete the file after 60 seconds (increased from 10s to ensure user has time to hit send on MMS)
+        // Auto-delete video from cache after 60 seconds
         mainHandler.postDelayed({
             try {
-                if (videoFile.exists()) {
-                    videoFile.delete()
-                }
-            } catch (e: Exception) {
-                // Failed to delete cache file
-            }
+                if (videoFile.exists()) videoFile.delete()
+            } catch (e: Exception) { /* Fail silently */ }
         }, 60000)
     }
 
-    /**
-     * Initializes CameraX ProcessCameraProvider and binds the preview and video 
-     * use cases to the Activity lifecycle.
-     */
     private fun startCamera() {
         val cameraProviderFuture = ProcessCameraProvider.getInstance(this)
         cameraProviderFuture.addListener({
@@ -467,9 +395,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             try {
                 cameraProvider.unbindAll()
                 cameraProvider.bindToLifecycle(this, cameraSelector, preview, videoCapture)
-            } catch(e: Exception) {
-                // Camera binding failed
-            }
+            } catch(e: Exception) { /* Bind failed */ }
         }, ContextCompat.getMainExecutor(this))
     }
 
@@ -478,14 +404,13 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     }
 
     /**
-     * Starts listening for high-accuracy location updates using FusedLocationProvider.
-     * This modern API blends GPS, Wi-Fi, and Cell data for faster, more reliable fixes.
+     * Activates high-accuracy location tracking with fast initial acquisition.
      */
     @SuppressLint("MissingPermission")
     private fun startLocationUpdates() {
         val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 5000)
             .setMinUpdateDistanceMeters(5f)
-            .setWaitForAccurateLocation(false) // Get a fix as fast as possible, even if less accurate initially
+            .setWaitForAccurateLocation(false)
             .build()
 
         locationCallback = object : LocationCallback() {
@@ -496,24 +421,16 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             }
         }
 
-        fusedLocationClient.requestLocationUpdates(
-            locationRequest,
-            locationCallback,
-            Looper.getMainLooper()
-        )
+        fusedLocationClient.requestLocationUpdates(locationRequest, locationCallback, Looper.getMainLooper())
 
-        // Force an immediate attempt to get the absolute last known location
         fusedLocationClient.lastLocation.addOnSuccessListener { location ->
-            if (location != null) {
-                onLocationChanged(location)
-            }
+            if (location != null) onLocationChanged(location)
         }
     }
 
     override fun onResume() {
         super.onResume()
         viewModel.resetIdleTimer()
-        // Register sensor listeners for compass functionality
         sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.also {
             sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
         }
@@ -528,7 +445,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     }
 
     /**
-     * Calculates the phone's azimuth (heading) using Accelerometer and Magnetometer data.
+     * Calculates magnetic orientation for compass heading.
      */
     override fun onSensorChanged(event: SensorEvent) {
         if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) {
@@ -550,16 +467,9 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
     fun onLocationChanged(location: Location) {
         viewModel.updateLocation(location.latitude, location.longitude)
-        
-        // Use geocoding to determine if the emergency number needs adjustment
         updateEmergencyNumber(location)
     }
 
-    /**
-     * Uses reverse-geocoding to find the user's current country code 
-     * and set the appropriate emergency number (e.g., 911 vs 112).
-     * Implements API 33+ compatibility and safety timeouts.
-     */
     private fun updateEmergencyNumber(location: Location) {
         val geocoder = Geocoder(this, Locale.getDefault())
         
@@ -573,18 +483,13 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                     @Suppress("DEPRECATION")
                     val addresses = geocoder.getFromLocation(location.latitude, location.longitude, 1)
                     handleAddressResult(addresses?.firstOrNull())
-                } catch (e: Exception) {
-                    // Geocoder failed
-                }
+                } catch (e: Exception) { /* Geocoder failed */ }
             }
         }
     }
 
     private fun handleAddressResult(address: Address?) {
-        val code = address?.countryCode
-        if (code != null) {
-            viewModel.updateEmergencyNumberByCountry(code)
-        }
+        address?.countryCode?.let { viewModel.updateEmergencyNumberByCountry(it) }
     }
 
     override fun onDestroy() {
@@ -595,8 +500,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     }
 
     /**
-     * Initiates biometric authentication.
-     * Upon success, waits for a finger lift before enabling emergency buttons.
+     * Manages biometric access control.
      */
     private fun authenticateUser() {
         val executor = ContextCompat.getMainExecutor(this)
@@ -609,11 +513,8 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                 super.onAuthenticationSucceeded(result)
                 viewModel.setAuthenticated(true)
-                
-                // If the user tapped for auth (quick release), we won't see an ACTION_UP.
-                // We wait for a short period of "touch silence" to assume the finger is up.
+                // Safety: Automatically unlock if no touch activity is detected within 300ms
                 mainHandler.postDelayed(unlockSafetyRunnable, 300)
-                
                 Toast.makeText(applicationContext, "Authenticated.", Toast.LENGTH_SHORT).show()
             }
 
@@ -641,18 +542,12 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     }
 
     /**
-     * Safety Intercept: Detects when the user lifts their finger after authentication.
-     * This prevents "pass-through" taps from accidentally triggering an emergency button.
-     * If the finger is already up (e.g., from a quick tap), the timeout in authenticateUser 
-     * will handle the unlock.
+     * Global touch intercept to manage safety timers and biometric finger-lift detection.
      */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         viewModel.resetIdleTimer()
         if (viewModel.isAuthenticated.value == true && viewModel.isFingerLifted.value == false) {
-            // Any interaction confirms the finger is currently down. Cancel the timeout
-            // and wait for a definitive ACTION_UP.
             mainHandler.removeCallbacks(unlockSafetyRunnable)
-
             if (ev.action == MotionEvent.ACTION_UP || ev.action == MotionEvent.ACTION_CANCEL) {
                 viewModel.setFingerLifted(true)
                 Toast.makeText(applicationContext, "Emergency Buttons Active", Toast.LENGTH_SHORT).show()

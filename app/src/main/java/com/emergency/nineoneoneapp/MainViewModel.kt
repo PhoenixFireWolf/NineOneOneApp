@@ -14,58 +14,56 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * MainViewModel: Manages the state and business logic for the NineOneOneApp.
+ * MainViewModel: Manages the application state and core business logic.
  * 
- * This follows the MVVM pattern by separating the data (Location, Heading, Auth State)
- * from the View (MainActivity). This architecture ensures that the application's
- * state survives configuration changes (like screen rotations) and provides a 
- * clean separation of concerns.
+ * Implements the MVVM pattern to separate data and logic (Location, Heading, Auth State)
+ * from the Activity. This ensures state persistence across configuration changes
+ * and provides a structured, testable codebase.
  */
 class MainViewModel : ViewModel() {
 
-    // Location State
+    // --- Location State ---
     private val _latitude = MutableLiveData<Double?>(null)
-    /** LiveData containing the current latitude. */
+    /** LiveData for the current latitude. */
     val latitude: LiveData<Double?> = _latitude
 
     private val _longitude = MutableLiveData<Double?>(null)
-    /** LiveData containing the current longitude. */
+    /** LiveData for the current longitude. */
     val longitude: LiveData<Double?> = _longitude
 
-    // Emergency Number State
+    // --- Emergency Routing State ---
     private val _emergencyNumber = MutableLiveData(BuildConfig.TEST_PHONE_NUMBER)
-    /** LiveData containing the dynamically resolved emergency number (e.g., 911, 999). */
+    /** LiveData for the resolved emergency contact number (e.g., 911, 999). */
     val emergencyNumber: LiveData<String> = _emergencyNumber
 
-    // Heading/Compass State
+    // --- Hardware Sensor State ---
     private val _currentDegree = MutableLiveData(0f)
-    /** LiveData containing the current compass heading in degrees (0-360). */
+    /** LiveData for the current compass heading (0-360 degrees). */
     val currentDegree: LiveData<Float> = _currentDegree
 
-    // Authentication State
+    // --- Security & Triage State ---
     private val _isAuthenticated = MutableLiveData(false)
-    /** LiveData indicating whether the user has successfully authenticated via biometrics. */
+    /** LiveData tracking successful biometric authentication. */
     val isAuthenticated: LiveData<Boolean> = _isAuthenticated
 
     private val _isFingerLifted = MutableLiveData(false)
-    /** LiveData indicating whether the user has lifted their finger after authentication. */
+    /** LiveData tracking the finger-lift safety mechanism. */
     val isFingerLifted: LiveData<Boolean> = _isFingerLifted
 
-    // Triage State
     private val _activeEmergencyType = MutableLiveData(MainActivity.EmergencyType.NONE)
-    /** LiveData indicating the currently active emergency triage type (POLICE, EMS, FIRE). */
+    /** LiveData for the current emergency triage category (POLICE, EMS, FIRE). */
     val activeEmergencyType: LiveData<MainActivity.EmergencyType> = _activeEmergencyType
 
-    // Idle Timeout State
+    // --- Resource Management ---
     private val _shouldCloseApp = MutableLiveData(false)
-    /** LiveData signaling that the app should close due to inactivity. */
+    /** LiveData signal to close the app due to inactivity. */
     val shouldCloseApp: LiveData<Boolean> = _shouldCloseApp
 
     private var idleJob: Job? = null
 
     /**
-     * Resets the idle timeout timer. 
-     * If no activity is detected for 5 minutes, signals the app to close.
+     * Resets the 5-minute idle timeout timer. 
+     * Signals the app to close if no activity is detected within the threshold.
      */
     fun resetIdleTimer() {
         idleJob?.cancel()
@@ -76,9 +74,7 @@ class MainViewModel : ViewModel() {
     }
 
     /**
-     * Updates the current geographic coordinates.
-     * @param lat The new latitude.
-     * @param lon The new longitude.
+     * Updates geographic coordinates if valid values are provided.
      */
     fun updateLocation(lat: Double, lon: Double) {
         if (lat != 0.0 && lon != 0.0) {
@@ -88,23 +84,21 @@ class MainViewModel : ViewModel() {
     }
 
     /**
-     * Updates the emergency number based on a country code.
-     * @param code The ISO country code (e.g., "US", "GB").
+     * Resolves the standard emergency number based on a country code.
+     * @param code ISO 3166-1 alpha-2 country code.
      */
     fun updateEmergencyNumberByCountry(code: String) {
         val newNumber = when (code.uppercase()) {
             "GB", "IE" -> "999"
             "AU" -> "000"
             "FR", "DE", "ES", "IT", "BE", "CH", "IN", "AT", "NL", "PT", "SE" -> "112"
-            else -> "911" // North America default
+            else -> "911" // Default for North America and others
         }
         updateEmergencyNumber(newNumber)
     }
 
     /**
-     * Updates the emergency number based on geographic location.
-     * This logic only overrides the number if a specific test number is not defined.
-     * @param number The resolved emergency number for the current region.
+     * Updates the active emergency number if not overridden by a test configuration.
      */
     fun updateEmergencyNumber(number: String) {
         if (BuildConfig.TEST_PHONE_NUMBER == "911") {
@@ -112,42 +106,24 @@ class MainViewModel : ViewModel() {
         }
     }
 
-    /**
-     * Updates the current compass heading.
-     * @param degree The heading in degrees (0-360).
-     */
     fun updateHeading(degree: Float) {
         _currentDegree.value = degree
     }
 
-    /**
-     * Sets the biometric authentication state.
-     * @param auth True if the user is authenticated, false otherwise.
-     */
     fun setAuthenticated(auth: Boolean) {
         _isAuthenticated.value = auth
     }
 
-    /**
-     * Sets the state of the finger-lift safety mechanism.
-     * @param lifted True if the finger has been lifted after authentication.
-     */
     fun setFingerLifted(lifted: Boolean) {
         _isFingerLifted.value = lifted
     }
 
-    /**
-     * Sets the active emergency type for the current recording session.
-     * @param type The triage category (POLICE, EMS, FIRE).
-     */
     fun setActiveEmergencyType(type: MainActivity.EmergencyType) {
         _activeEmergencyType.value = type
     }
 
     /**
-     * Converts a numerical degree (0-360) into a human-readable cardinal direction string.
-     * @param degree The heading in degrees.
-     * @return A string representation of the direction (e.g., "North West").
+     * Maps a heading degree to a cardinal direction string.
      */
     fun getDirectionString(degree: Float): String {
         return when (degree) {

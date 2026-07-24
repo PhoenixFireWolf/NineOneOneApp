@@ -11,8 +11,7 @@
 >    `test.phone.number=YOUR_SAFE_TEST_NUMBER`
 > 3. Never enter "911" or actual emergency services numbers unless you are performing authorized live environment validation.
 
-**NineOneOneApp** is a mission-critical Android application designed to modernize emergency reporting via the existing "Text-to-911" infrastructure.
- It empowers users to provide first responders with high-quality visual evidence and precise situational data without requiring any software adoption by local dispatch centers.
+**NineOneOneApp** is a mission-critical Android application designed to modernize emergency reporting via the existing "Text-to-911" infrastructure. It empowers users to provide first responders with high-quality visual evidence and precise situational data without requiring any software adoption by local dispatch centers.
 
 ## 🛡️ The "Safety & Security First" Mission
 The core philosophy of this app is **User Safety**. In many emergency scenarios, having a record of a 911 report on the device can put the user at further risk.
@@ -21,7 +20,7 @@ The core philosophy of this app is **User Safety**. In many emergency scenarios,
 - **"Safety Switch" Release Mechanism**: A unique safety mechanism requires the user to **lift their finger** after authentication before the emergency buttons become visible. This prevents accidental triggers from "pass-through" taps on in-display sensors.
 - **Stealth Capture**: Records high-quality video clips capped at 10 seconds.
 - **Active Cache Management**: Files are automatically deleted 60 seconds after sharing. This maintains a "zero-trail" local footprint for user protection, prevents storage buildup, and ensures the video persists long enough for transmission.
-- **Battery & Resource Preservation**: The application implements an automated **5-minute idle timeout**. We view the preservation of system resources—especially battery life—as a critical safety feature. In an emergency, a charged phone is the user's most vital tool; therefore, the app proactively closes itself during periods of inactivity to ensure maximum power availability when it is needed most.
+- **Battery & Resource Preservation**: The application implements an automated **5-minute idle timeout**. Preservation of system resources—especially battery life—is a critical safety feature. In an emergency, a charged phone is the user's most vital tool; therefore, the app proactively closes itself during periods of inactivity to ensure maximum power availability.
 - **"Dual-Strike" Immediate Release Trigger**: Designed for extreme high-stress environments where a phone may be snatched, dropped, or the user is coerced:
     1. **Instant Location Strike (Zero-Tap)**: Upon button release, the app silently transmits the user's location and emergency type in the background. If the user is compromised and cannot finish the report, help is already on the way.
     2. **Evidence Strike (One-Tap)**: Simultaneously, the app bypasses the system chooser and pre-loads the video evidence into the default messaging app for a single-tap send, providing responders with critical visual context.
