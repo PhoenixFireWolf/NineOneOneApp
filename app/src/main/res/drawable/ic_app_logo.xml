@@ -1,83 +1,96 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
-    android:width="100dp"
-    android:height="100dp"
+    android:width="108dp"
+    android:height="108dp"
     android:viewportWidth="1024.0"
     android:viewportHeight="1024.0">
 
-    <!-- LAYER 0: SEMI-TRANSPARENT BACKGROUND TILE (75% Opaque) -->
-    <path
-        android:fillColor="#BF000000"
-        android:pathData="M220,0 L804,0 C925.5,0 1024,98.5 1024,220 L1024,804 C1024,925.5 925.5,1024 804,1024 L220,1024 C98.5,1024 0,925.5 0,804 L0,220 C0,98.5 98.5,0 220,0 Z" />
+    <!--
+        CENTERED GEOMETRIC REDUCTION (10% Buffer)
+        We shrink all vectors to 90% of their original size and center them
+        using a scale transform around the viewport's center point (512, 512).
+        This creates a uniform 10% margin on all sides.
+    -->
+    <group
+        android:pivotX="512"
+        android:pivotY="512"
+        android:scaleX="0.9"
+        android:scaleY="0.9">
 
-    <!-- LAYER 1: RED GLOWS (Simulating SVG Filters) -->
+        <!-- LAYER 0: SEMI-TRANSPARENT BACKGROUND TILE (75% Opaque) -->
+        <path
+            android:fillColor="#BF000000"
+            android:pathData="M220,0 L804,0 C925.5,0 1024,98.5 1024,220 L1024,804 C1024,925.5 925.5,1024 804,1024 L220,1024 C98.5,1024 0,925.5 0,804 L0,220 C0,98.5 98.5,0 220,0 Z" />
 
-    <!-- Glow for 9 -->
-    <path android:pathData="M-105,690 a360,330 0 1,0 720,0 a360,330 0 1,0 -720,0">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:centerX="255"
-                android:centerY="690"
-                android:gradientRadius="360"
-                android:type="radial">
-                <item android:offset="0.0" android:color="#E6C01010" />
-                <item android:offset="0.65" android:color="#4DC01010" />
-                <item android:offset="1.0" android:color="#00C01010" />
-            </gradient>
-        </aapt:attr>
-    </path>
+        <!-- LAYER 1: RED GLOWS (Simulating SVG Filters) -->
 
-    <!-- Glow for center 1 (Soften by increasing area and radius) -->
-    <path android:pathData="M202,510 a310,310 0 1,0 620,0 a310,310 0 1,0 -620,0">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:centerX="512"
-                android:centerY="510"
-                android:gradientRadius="310"
-                android:type="radial">
-                <item android:offset="0.0" android:color="#D9C01010" />
-                <item android:offset="0.65" android:color="#4DC01010" />
-                <item android:offset="1.0" android:color="#00C01010" />
-            </gradient>
-        </aapt:attr>
-    </path>
+        <!-- Glow for 9 -->
+        <path android:pathData="M-105,690 a360,330 0 1,0 720,0 a360,330 0 1,0 -720,0">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:centerX="255"
+                    android:centerY="690"
+                    android:gradientRadius="360"
+                    android:type="radial">
+                    <item android:offset="0.0" android:color="#E6C01010" />
+                    <item android:offset="0.65" android:color="#4DC01010" />
+                    <item android:offset="1.0" android:color="#00C01010" />
+                </gradient>
+            </aapt:attr>
+        </path>
 
-    <!-- Glow for right 1 (Soften by increasing area and radius) -->
-    <path android:pathData="M445,290 a310,310 0 1,0 620,0 a310,310 0 1,0 -620,0">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:centerX="755"
-                android:centerY="290"
-                android:gradientRadius="310"
-                android:type="radial">
-                <item android:offset="0.0" android:color="#D9C01010" />
-                <item android:offset="0.65" android:color="#4DC01010" />
-                <item android:offset="1.0" android:color="#00C01010" />
-            </gradient>
-        </aapt:attr>
-    </path>
+        <!-- Glow for center 1 -->
+        <path android:pathData="M202,510 a310,310 0 1,0 620,0 a310,310 0 1,0 -620,0">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:centerX="512"
+                    android:centerY="510"
+                    android:gradientRadius="310"
+                    android:type="radial">
+                    <item android:offset="0.0" android:color="#D9C01010" />
+                    <item android:offset="0.65" android:color="#4DC01010" />
+                    <item android:offset="1.0" android:color="#00C01010" />
+                </gradient>
+            </aapt:attr>
+        </path>
 
-    <!-- LAYER 2: BLUE NUMBERS -->
+        <!-- Glow for right 1 -->
+        <path android:pathData="M445,290 a310,310 0 1,0 620,0 a310,310 0 1,0 -620,0">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:centerX="755"
+                    android:centerY="290"
+                    android:gradientRadius="310"
+                    android:type="radial">
+                    <item android:offset="0.0" android:color="#D9C01010" />
+                    <item android:offset="0.65" android:color="#4DC01010" />
+                    <item android:offset="1.0" android:color="#00C01010" />
+                </gradient>
+            </aapt:attr>
+        </path>
 
-    <!-- The 9 Ring (Outer and Inner) -->
-    <path
-        android:fillColor="#FF2A5FB0"
-        android:fillType="evenOdd"
-        android:pathData="M125,610 A130,130 0 1,1 385,610 A130,130 0 1,1 125,610 Z M183,610 A72,72 0 1,0 327,610 A72,72 0 1,0 183,610 Z" />
+        <!-- LAYER 2: BLUE NUMBERS -->
 
-    <!-- The 9 Descender -->
-    <path
-        android:fillColor="#FF2A5FB0"
-        android:pathData="M313,658 L385,586 L385,870 Q385,880 375,880 L323,880 Q313,880 313,870 Z" />
+        <!-- The 9 Ring (Outer and Inner) -->
+        <path
+            android:fillColor="#FF2A5FB0"
+            android:fillType="evenOdd"
+            android:pathData="M125,610 A130,130 0 1,1 385,610 A130,130 0 1,1 125,610 Z M183,610 A72,72 0 1,0 327,610 A72,72 0 1,0 183,610 Z" />
 
-    <!-- The 1 Center (Merged Stem, Cap, and Base) -->
-    <path
-        android:fillColor="#FF2A5FB0"
-        android:pathData="M484,280 L544,280 L544,750 L484,750 Z M484,280 L420,350 L420,390 L484,340 Z M418,722 L606,722 L606,774 L418,774 Z" />
+        <!-- The 9 Descender -->
+        <path
+            android:fillColor="#FF2A5FB0"
+            android:pathData="M313,658 L385,586 L385,870 Q385,880 375,880 L323,880 Q313,880 313,870 Z" />
 
-    <!-- The 1 Upper-Right (Merged Stem, Cap, and Base) -->
-    <path
-        android:fillColor="#FF2A5FB0"
-        android:pathData="M727,58 L787,58 L787,528 L727,528 Z M727,58 L663,128 L663,168 L727,118 Z M661,500 L849,500 L849,552 L661,552 Z" />
+        <!-- The 1 Center -->
+        <path
+            android:fillColor="#FF2A5FB0"
+            android:pathData="M484,280 L544,280 L544,750 L484,750 Z M484,280 L420,350 L420,390 L484,340 Z M418,722 L606,722 L606,774 L418,774 Z" />
+
+        <!-- The 1 Upper-Right -->
+        <path
+            android:fillColor="#FF2A5FB0"
+            android:pathData="M727,58 L787,58 L787,528 L727,528 Z M727,58 L663,128 L663,168 L727,118 Z M661,500 L849,500 L849,552 L661,552 Z" />
+    </group>
 
 </vector>

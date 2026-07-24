@@ -40,6 +40,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.camera.core.CameraSelector
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.*
@@ -97,7 +98,6 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var btnFire: Button
     private lateinit var buttonContainer: LinearLayout
     private lateinit var mainRoot: RelativeLayout
-    private lateinit var fingerprintIcon: ImageView
 
     // --- Location Services ---
     private lateinit var fusedLocationClient: FusedLocationProviderClient
@@ -112,7 +112,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var autoStopRunnable: Runnable? = null
     
-    // Automatic unlock after 300ms if no definitiveACTION_UP is seen during authentication
+    // Automatic unlock after 300ms if no definitive ACTION_UP is seen during authentication
     private val unlockSafetyRunnable = Runnable {
         if (viewModel.isAuthenticated.value == true && viewModel.isFingerLifted.value == false) {
             viewModel.setFingerLifted(true)
@@ -124,6 +124,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
      */
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         supportActionBar?.hide()
         setContentView(R.layout.activity_main)
@@ -134,7 +135,6 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         btnFire = findViewById(R.id.btn_fire)
         buttonContainer = findViewById(R.id.buttonContainer)
         mainRoot = findViewById(R.id.mainRoot)
-        fingerprintIcon = findViewById(R.id.fingerprintIcon)
 
         sensorManager = getSystemService(SensorManager::class.java)
 
@@ -162,9 +162,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
      */
     private fun observeViewModel() {
         viewModel.isAuthenticated.observe(this) { authenticated ->
-            if (authenticated) {
-                fingerprintIcon.visibility = View.GONE
-            }
+            // Authentication state handled via touch intercept
         }
 
         viewModel.isFingerLifted.observe(this) { lifted ->
@@ -566,3 +564,4 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         ).toTypedArray()
     }
 }
+

@@ -1,6 +1,8 @@
 /*
  * Copyright (c) 2026 Fredrick Kaup.
  * All rights reserved.
+ * 
+ * This project and its source code are protected under the GNU GPL v3.0 License.
  */
 
 package com.emergency.nineoneoneapp
@@ -14,56 +16,47 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * MainViewModel: Manages the application state and core business logic.
+ * MainViewModel: Manages application state and business logic for the NineOneOneApp.
  * 
- * Implements the MVVM pattern to separate data and logic (Location, Heading, Auth State)
- * from the Activity. This ensures state persistence across configuration changes
- * and provides a structured, testable codebase.
+ * Follows the MVVM pattern to ensure data persistence across configuration changes
+ * and maintain a clean separation of concerns between UI and hardware data.
  */
 class MainViewModel : ViewModel() {
 
     // --- Location State ---
     private val _latitude = MutableLiveData<Double?>(null)
-    /** LiveData for the current latitude. */
     val latitude: LiveData<Double?> = _latitude
 
     private val _longitude = MutableLiveData<Double?>(null)
-    /** LiveData for the current longitude. */
     val longitude: LiveData<Double?> = _longitude
 
     // --- Emergency Routing State ---
     private val _emergencyNumber = MutableLiveData(BuildConfig.TEST_PHONE_NUMBER)
-    /** LiveData for the resolved emergency contact number (e.g., 911, 999). */
     val emergencyNumber: LiveData<String> = _emergencyNumber
 
     // --- Hardware Sensor State ---
     private val _currentDegree = MutableLiveData(0f)
-    /** LiveData for the current compass heading (0-360 degrees). */
     val currentDegree: LiveData<Float> = _currentDegree
 
     // --- Security & Triage State ---
     private val _isAuthenticated = MutableLiveData(false)
-    /** LiveData tracking successful biometric authentication. */
     val isAuthenticated: LiveData<Boolean> = _isAuthenticated
 
     private val _isFingerLifted = MutableLiveData(false)
-    /** LiveData tracking the finger-lift safety mechanism. */
     val isFingerLifted: LiveData<Boolean> = _isFingerLifted
 
     private val _activeEmergencyType = MutableLiveData(MainActivity.EmergencyType.NONE)
-    /** LiveData for the current emergency triage category (POLICE, EMS, FIRE). */
     val activeEmergencyType: LiveData<MainActivity.EmergencyType> = _activeEmergencyType
 
     // --- Resource Management ---
     private val _shouldCloseApp = MutableLiveData(false)
-    /** LiveData signal to close the app due to inactivity. */
     val shouldCloseApp: LiveData<Boolean> = _shouldCloseApp
 
     private var idleJob: Job? = null
 
     /**
-     * Resets the 5-minute idle timeout timer. 
-     * Signals the app to close if no activity is detected within the threshold.
+     * Resets the 5-minute idle timeout timer.
+     * Signals the app to close if no user activity is detected.
      */
     fun resetIdleTimer() {
         idleJob?.cancel()
@@ -74,7 +67,7 @@ class MainViewModel : ViewModel() {
     }
 
     /**
-     * Updates geographic coordinates if valid values are provided.
+     * Updates geographic coordinates if valid data is received.
      */
     fun updateLocation(lat: Double, lon: Double) {
         if (lat != 0.0 && lon != 0.0) {
@@ -84,21 +77,21 @@ class MainViewModel : ViewModel() {
     }
 
     /**
-     * Resolves the standard emergency number based on a country code.
-     * @param code ISO 3166-1 alpha-2 country code.
+     * Maps an ISO country code to its standard emergency number.
+     * @param code The country code to resolve.
      */
     fun updateEmergencyNumberByCountry(code: String) {
         val newNumber = when (code.uppercase()) {
             "GB", "IE" -> "999"
             "AU" -> "000"
             "FR", "DE", "ES", "IT", "BE", "CH", "IN", "AT", "NL", "PT", "SE" -> "112"
-            else -> "911" // Default for North America and others
+            else -> "911"
         }
         updateEmergencyNumber(newNumber)
     }
 
     /**
-     * Updates the active emergency number if not overridden by a test configuration.
+     * Updates the emergency number if not currently in a testing override state.
      */
     fun updateEmergencyNumber(number: String) {
         if (BuildConfig.TEST_PHONE_NUMBER == "911") {
@@ -123,7 +116,7 @@ class MainViewModel : ViewModel() {
     }
 
     /**
-     * Maps a heading degree to a cardinal direction string.
+     * Converts a compass heading (0-360) into a human-readable direction.
      */
     fun getDirectionString(degree: Float): String {
         return when (degree) {

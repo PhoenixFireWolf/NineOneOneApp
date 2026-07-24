@@ -1,5 +1,7 @@
 <resources>
     <string name="app_name">NineOneOneApp</string>
-    <string name="capture_image">Capture Image</string>
-    <string name="report">Image used in report</string>
+    <string name="emergency_police">POLICE</string>
+    <string name="emergency_ems">EMS</string>
+    <string name="emergency_fire">FIRE</string>
+    <string name="biometric_scan_hint">Biometric Scan Spot</string>
 </resources>
