@@ -27,11 +27,9 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.telephony.SmsManager
-import android.util.Log
 import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.Toast
@@ -161,7 +159,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
      * Updates the UI based on ViewModel state changes.
      */
     private fun observeViewModel() {
-        viewModel.isAuthenticated.observe(this) { authenticated ->
+        viewModel.isAuthenticated.observe(this) { _ ->
             // Authentication state handled via touch intercept
         }
 
@@ -190,7 +188,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                         file.delete()
                     }
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 // Fail silently
             }
         }
@@ -357,7 +355,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         
         try {
             startActivity(intent)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             // Fallback if specific messenger targeting fails
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 this.type = "video/mp4"
@@ -373,7 +371,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         mainHandler.postDelayed({
             try {
                 if (videoFile.exists()) videoFile.delete()
-            } catch (e: Exception) { /* Fail silently */ }
+            } catch (_: Exception) { /* Fail silently */ }
         }, 60000)
     }
 
@@ -382,7 +380,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         cameraProviderFuture.addListener({
             val cameraProvider: ProcessCameraProvider = cameraProviderFuture.get()
             val preview = Preview.Builder().build().also {
-                it.setSurfaceProvider(viewFinder.surfaceProvider)
+                it.surfaceProvider = viewFinder.surfaceProvider
             }
             val recorder = Recorder.Builder()
                 .setQualitySelector(QualitySelector.from(Quality.HIGHEST))
@@ -393,7 +391,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             try {
                 cameraProvider.unbindAll()
                 cameraProvider.bindToLifecycle(this, cameraSelector, preview, videoCapture)
-            } catch(e: Exception) { /* Bind failed */ }
+            } catch (_: Exception) { /* Bind failed */ }
         }, ContextCompat.getMainExecutor(this))
     }
 
@@ -481,7 +479,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                     @Suppress("DEPRECATION")
                     val addresses = geocoder.getFromLocation(location.latitude, location.longitude, 1)
                     handleAddressResult(addresses?.firstOrNull())
-                } catch (e: Exception) { /* Geocoder failed */ }
+                } catch (_: Exception) { /* Geocoder failed */ }
             }
         }
     }
