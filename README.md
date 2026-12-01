@@ -39,6 +39,18 @@ To achieve a pure Zero-Tap experience in future production releases, the roadmap
 - **OS Collaboration**: Working with mobile OS developers to establish "Emergency App" status, allowing verified life-safety applications specialized background transmission permissions.
 - **Backend Infrastructure**: Implementing a secure backend server to ingest and route encrypted evidence. However, to avoid a "Single Point of Failure," the application will always maintain a local SMS/MMS failover mechanism (the current Dual-Strike) to ensure help is requested even if server handshakes fail.
 
+## 🏫 Beyond 911: A Configurable Emergency & Reporting Platform
+While NineOneOneApp was built around the "Text-to-911" use case, it is not limited to 911. At its core it is a general-purpose emergency and incident-reporting app whose destination and branding are configurable:
+
+- **Configurable Destination Number**: The receiving number is set at build time (`test.phone.number` in `local.properties`, injected into `BuildConfig`). Pointing it at a campus security line, a base dispatch desk, or a private security operations center requires no code changes.
+- **Rebrandable Name & Icon**: The app name (`app_name` in `res/values/strings.xml`) and launcher icon (`res/mipmap-anydpi-v26`) can be swapped so each institution can ship it under its own identity.
+- **Campus & Institutional Reporting**: With a custom number and branding, the same triage, location, heading, and video-evidence workflow can serve as a reporting tool for:
+    - **Military installations** with their own security forces and base dispatch.
+    - **Universities and colleges** with campus police or public safety departments.
+    - **Hospitals, corporate campuses, and other institutions** that operate private policing or security forces.
+
+All of the app's safety features (biometric lock, finger-lift safety switch, Dual-Strike transmission, zero-trail cache, and idle timeout) carry over unchanged to these deployments.
+
 ## 🚀 Key Features
 
 ### 1. Three-Button Triage System
